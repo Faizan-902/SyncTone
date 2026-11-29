@@ -424,7 +424,7 @@ router.post('/voices/assign', authenticateUser, requireRole('writer', 'admin'), 
       ? { $or: [{ novel_id: targetNovelId }, { pg_novel_id: targetNovelId }] }
       : null;
 
-  if (mongoScopeFilter) {
+  if (mongoScopeFilter && require('mongoose').connection.readyState === 1) {
     try {
       const { Chapter } = require('../models');
       const matchIdSet = new Set([String(character_id)]);

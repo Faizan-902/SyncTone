@@ -952,7 +952,7 @@ async function ingestChapter({ novelId, title, text, chapterNumber, requestedBy,
     }
 
     // Compensating cleanup: remove orphan MongoDB document if created
-    if (createdPgChapter && createdPgChapter.id) {
+    if (createdPgChapter && createdPgChapter.id && mongoose.connection.readyState === 1) {
       await Chapter.deleteOne({ pg_chapter_id: createdPgChapter.id }).catch(() => {});
     }
 
@@ -1156,7 +1156,7 @@ router.post('/parse/:chapter_id', authenticateUser, requireRole('writer', 'admin
   }
 
   const runParseTask = async () => {
-    const chapterDoc = await Chapter.findOne({ pg_chapter_id: chapter_id });
+    const chapterDoc = await findChapterDocWithFallback(chapter_id);
     if (!chapterDoc) {
       return { notFound: true };
     }
@@ -1197,7 +1197,7 @@ router.post('/parse/:chapter_id', authenticateUser, requireRole('writer', 'admin
         },
       });
 
-    // Save BOTH rebuilt segments AND manifest.timeline into MongoDB
+    // Save BOTH rebuilt segments AND manifest.timeline into MongoDB (when connected) & PostgreSQL chapter_documents
     chapterDoc.segments = mappedSegments;
     const prevManifest = chapterDoc.manifest?.toObject ? chapterDoc.manifest.toObject() : (chapterDoc.manifest || {});
     chapterDoc.manifest = {
@@ -1207,11 +1207,36 @@ router.post('/parse/:chapter_id', authenticateUser, requireRole('writer', 'admin
       timeline,
       healed_unresolved_engine: undefined,
     };
-    if (typeof chapterDoc.markModified === 'function') {
-      chapterDoc.markModified('segments');
-      chapterDoc.markModified('manifest');
+    if (mongoose.connection.readyState === 1 && typeof chapterDoc.save === 'function') {
+      if (typeof chapterDoc.markModified === 'function') {
+        chapterDoc.markModified('segments');
+        chapterDoc.markModified('manifest');
+      }
+      await chapterDoc.save();
     }
-    await chapterDoc.save();
+    if (UUID_REGEX.test(chapter_id) && novelId && UUID_REGEX.test(String(novelId))) {
+      await pool.query(
+        `
+        INSERT INTO chapter_documents (pg_chapter_id, novel_id, chapter_number, title, raw_text, segments, manifest)
+        VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb)
+        ON CONFLICT (pg_chapter_id) DO UPDATE SET
+          title = EXCLUDED.title,
+          raw_text = EXCLUDED.raw_text,
+          segments = EXCLUDED.segments,
+          manifest = EXCLUDED.manifest,
+          updated_at = now();
+        `,
+        [
+          chapter_id,
+          novelId,
+          chapterDoc.chapter_number || 1,
+          chapterDoc.title || 'Chapter',
+          chapterDoc.raw_text || '',
+          JSON.stringify(mappedSegments),
+          JSON.stringify(chapterDoc.manifest),
+        ]
+      );
+    }
 
     if (typeof voicesRouter.clearVoiceCaches === 'function') {
       voicesRouter.clearVoiceCaches({ chapterId: chapter_id, novelId, clearAll: true });
@@ -1560,7 +1585,7 @@ router.post('/synthesize/:chapter_id', authenticateUser, requireRole('writer', '
   const runSynthesisTask = async () => {
     let claimedJob = null;
     try {
-      const chapterDoc = await Chapter.findOne({ pg_chapter_id: chapter_id });
+      const chapterDoc = await findChapterDocWithFallback(chapter_id);
       if (!chapterDoc) {
         return { errorStatus: 404, errorBody: { detail: 'Chapter not found in document store.' } };
       }
@@ -1767,8 +1792,8 @@ router.post('/synthesize/:chapter_id', authenticateUser, requireRole('writer', '
         };
       });
 
-      // Save manifest in MongoDB with engine, studio_engine, engines_used, and resolved_voice_id
-      chapterDoc.manifest = {
+      // Save manifest in MongoDB (if connected) and PostgreSQL chapter_documents with engine, studio_engine, engines_used, and resolved_voice_id
+      const updatedManifest = {
         total_duration_ms: manifest.total_duration_ms,
         audio_url: manifest.audio_url || `${chapter_id}.${manifest.audio_format || 'mp3'}`,
         engine: preferredEngine,
@@ -1787,10 +1812,35 @@ router.post('/synthesize/:chapter_id', authenticateUser, requireRole('writer', '
           image_url: t.image_url || null,
         })),
       };
-      chapterDoc.set('manifest.engine', preferredEngine, { strict: false });
-      chapterDoc.set('manifest.studio_engine', preferredEngine, { strict: false });
-      chapterDoc.set('manifest.engines_used', enginesUsedList, { strict: false });
-      await chapterDoc.save();
+      chapterDoc.manifest = updatedManifest;
+      if (mongoose.connection.readyState === 1 && typeof chapterDoc.save === 'function') {
+        if (typeof chapterDoc.set === 'function') {
+          chapterDoc.set('manifest.engine', preferredEngine, { strict: false });
+          chapterDoc.set('manifest.studio_engine', preferredEngine, { strict: false });
+          chapterDoc.set('manifest.engines_used', enginesUsedList, { strict: false });
+        }
+        await chapterDoc.save();
+      }
+      if (UUID_REGEX.test(chapter_id) && chapterDoc.novel_id && UUID_REGEX.test(String(chapterDoc.novel_id))) {
+        await pool.query(
+          `
+          INSERT INTO chapter_documents (pg_chapter_id, novel_id, chapter_number, title, raw_text, segments, manifest)
+          VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb)
+          ON CONFLICT (pg_chapter_id) DO UPDATE SET
+            manifest = EXCLUDED.manifest,
+            updated_at = now();
+          `,
+          [
+            chapter_id,
+            chapterDoc.novel_id,
+            chapterDoc.chapter_number || 1,
+            chapterDoc.title || 'Chapter',
+            chapterDoc.raw_text || '',
+            JSON.stringify(chapterDoc.segments || []),
+            JSON.stringify(updatedManifest),
+          ]
+        );
+      }
 
       const swiftAudioObject = `${chapter_id}.${manifest.audio_format || 'mp3'}`;
       const audioFilePath = path.join(config.paths.outputDir, swiftAudioObject);
