@@ -251,7 +251,7 @@ services:
       - covers_data:/app/output/covers
       - models_cache:/app/worker/models_cache
       - models_cache:/app/models_cache
-    entrypoint: ["node", "src/scripts/seedDemos.js"]
+    entrypoint: ["node", "scripts/seedDemos.js"]
     networks:
       - synctone-net
 

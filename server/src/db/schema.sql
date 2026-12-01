@@ -3,7 +3,7 @@
 -- ==============================================================================
 -- IMPORTANT NOTICE:
 -- The canonical source of schema truth and migration runner for SyncTone is 
--- Alembic (located at: novel-audio-synthesizer/kokoro-tts-backend/alembic).
+-- Alembic (located at: worker/alembic).
 --
 -- This raw SQL file provides the complete 12-table Strict 4NF schema matching
 -- migrations 0001_initial_schema.py -> 0002_enforce_strict_3nf.py -> 0003_enforce_4nf.py.
