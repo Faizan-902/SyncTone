@@ -11,15 +11,15 @@ const path = require('path');
 const axios = require('axios');
 const mongoose = require('mongoose');
 const WebSocket = require('ws');
-const { createApp } = require('#/app');
-const { setupWebSocketServer } = require('#/websocket');
-const { pool, connectMongo, connectPostgres, ensureAuthSchemaTables } = require('#/db');
-const { Chapter } = require('#/models');
-const { config } = require('#/config');
-const { audioStitcher } = require('#/engine/audioStitcher');
-const { ttsEngine } = require('#/engine/ttsEngine');
-const { eventDispatcher } = require('#/engine/eventDispatcher');
-const { parseByteRange } = require('#/services/storageService');
+const { createApp } = require('../src/app');
+const { setupWebSocketServer } = require('../src/websocket');
+const { pool, connectMongo, connectPostgres, ensureAuthSchemaTables } = require('../src/db');
+const { Chapter } = require('../src/models');
+const { config } = require('../src/config');
+const { audioStitcher } = require('../src/engine/audioStitcher');
+const { ttsEngine } = require('../src/engine/ttsEngine');
+const { eventDispatcher } = require('../src/engine/eventDispatcher');
+const { parseByteRange } = require('../src/services/storageService');
 
 async function runStressAudit() {
   console.log('================================================================');

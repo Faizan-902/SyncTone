@@ -6,8 +6,8 @@
 
 const { Pool } = require('pg');
 const mongoose = require('mongoose');
-const { config } = require('#/config');
-const ChapterModel = require('#/models/Chapter');
+const { config } = require('../src/config');
+const ChapterModel = require('../src/models/Chapter');
 const { ensureVoiceCatalog, ensureChapterAudio } = require('./seedDemos');
 
 const AUTHORS = [

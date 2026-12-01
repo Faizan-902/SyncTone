@@ -14,7 +14,7 @@
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../../../.env') });
 
-const { pool, connectPostgres } = require('#/db');
+const { pool, connectPostgres } = require('../src/db');
 const { ensureVoiceCatalog } = require('./seedDemos');
 
 const HP_NOVEL_ID = '7f095765-a42a-4065-8510-d805cb56004e';

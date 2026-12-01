@@ -4,8 +4,8 @@
  */
 const { Pool } = require('pg');
 const mongoose = require('mongoose');
-const { config } = require('#/config');
-const ChapterModel = require('#/models/Chapter');
+const { config } = require('../src/config');
+const ChapterModel = require('../src/models/Chapter');
 
 async function cleanupDuplicates({ closeConnections = true } = {}) {
   const pool = new Pool({

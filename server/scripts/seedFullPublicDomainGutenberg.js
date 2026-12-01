@@ -18,14 +18,14 @@ const crypto = require('crypto');
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../../../.env') });
 
-const { pool, connectPostgres } = require('#/db');
-const { PUBLIC_DOMAIN_CATALOG } = require('#/data/publicDomainCatalog');
-const { parseChapter } = require('#/engine/textParser');
+const { pool, connectPostgres } = require('../src/db');
+const { PUBLIC_DOMAIN_CATALOG } = require('../src/data/publicDomainCatalog');
+const { parseChapter } = require('../src/engine/textParser');
 const {
   voiceProfiler,
   MALE_VOICE_POOL,
   FEMALE_VOICE_POOL,
-} = require('#/engine/voiceProfiler');
+} = require('../src/engine/voiceProfiler');
 const { ensureVoiceCatalog } = require('./seedDemos');
 
 const GUTENBERG_SPECS = {

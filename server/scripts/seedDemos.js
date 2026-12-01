@@ -13,13 +13,13 @@ const fs = require('fs');
 const path = require('path');
 const child_process = require('child_process');
 const mongoose = require('mongoose');
-const { pool, connectMongo, connectPostgres } = require('#/db');
-const { Chapter } = require('#/models');
-const { audioStitcher } = require('#/engine/audioStitcher');
-const { ttsEngine } = require('#/engine/ttsEngine');
-const { validateAudioBuffer } = require('#/engine/audioValidator');
-const { storageService } = require('#/services/storageService');
-const { config } = require('#/config');
+const { pool, connectMongo, connectPostgres } = require('../src/db');
+const { Chapter } = require('../src/models');
+const { audioStitcher } = require('../src/engine/audioStitcher');
+const { ttsEngine } = require('../src/engine/ttsEngine');
+const { validateAudioBuffer } = require('../src/engine/audioValidator');
+const { storageService } = require('../src/services/storageService');
+const { config } = require('../src/config');
 
 // Voice Catalog fallback seeds to ensure all 20 unified voice IDs exist
 const REQUIRED_VOICES = [

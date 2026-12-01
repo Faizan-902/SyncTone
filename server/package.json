@@ -4,13 +4,6 @@
   "private": true,
   "description": "SyncTone Express.js API Gateway, Engine & Data Models",
   "main": "src/index.js",
-  "imports": {
-    "#/config": "./src/config/index.js",
-    "#/db": "./src/db/index.js",
-    "#/models": "./src/models/index.js",
-    "#/engine/parsers": "./src/engine/parsers/index.js",
-    "#/*": "./src/*.js"
-  },
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",

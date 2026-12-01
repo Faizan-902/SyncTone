@@ -9,11 +9,11 @@ const axios = require('axios');
 const mongoose = require('mongoose');
 const { v4: uuidv4 } = require('uuid');
 
-const { createApp } = require('#/app');
-const { pool, connectPostgres, connectMongo } = require('#/db');
-const { Chapter } = require('#/models');
-const chaptersRouter = require('#/routes/chapters');
-const { config } = require('#/config');
+const { createApp } = require('../src/app');
+const { pool, connectPostgres, connectMongo } = require('../src/db');
+const { Chapter } = require('../src/models');
+const chaptersRouter = require('../src/routes/chapters');
+const { config } = require('../src/config');
 const fs = require('fs');
 const path = require('path');
 

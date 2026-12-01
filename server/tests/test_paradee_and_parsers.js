@@ -11,14 +11,14 @@ const {
   mapToParadeeVoice,
   buildMixedCastPlan,
   resolveMixedVoiceForCharacter,
-} = require('#/engine/mixedVoiceRouter');
+} = require('../src/engine/mixedVoiceRouter');
 const {
   parseNormalizedDetBoxes,
   stripUnlimitedOcrTags,
-} = require('#/engine/parsers/unlimitedOcrParser');
-const { normalizeGeminiPayload } = require('#/engine/parsers/geminiParser');
-const { getParsersStatus } = require('#/engine/parsers');
-const { ttsEngine } = require('#/engine/ttsEngine');
+} = require('../src/engine/parsers/unlimitedOcrParser');
+const { normalizeGeminiPayload } = require('../src/engine/parsers/geminiParser');
+const { getParsersStatus } = require('../src/engine/parsers');
+const { ttsEngine } = require('../src/engine/ttsEngine');
 
 async function runVerification() {
   console.log('================================================================');

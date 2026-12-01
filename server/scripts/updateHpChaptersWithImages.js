@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { Pool } = require('pg');
 const mongoose = require('mongoose');
-const { config } = require('#/config');
+const { config } = require('../src/config');
 
 async function updateHpChapters() {
   console.log('Connecting to databases...');

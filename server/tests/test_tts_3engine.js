@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { ttsEngine } = require('#/engine/ttsEngine');
+const { ttsEngine } = require('../src/engine/ttsEngine');
 
 async function runTests() {
   console.log('================================================================');

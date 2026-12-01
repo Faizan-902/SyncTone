@@ -14,10 +14,10 @@ const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const { execSync } = require('child_process');
 const path = require('path');
-const { pool, connectMongo, connectPostgres } = require('#/db');
-const { Chapter } = require('#/models');
-const { config } = require('#/config');
-const { authenticateUser } = require('#/middleware/auth');
+const { pool, connectMongo, connectPostgres } = require('../src/db');
+const { Chapter } = require('../src/models');
+const { config } = require('../src/config');
+const { authenticateUser } = require('../src/middleware/auth');
 const { v4: uuidv4 } = require('uuid');
 
 async function runDEIntegrityTests() {

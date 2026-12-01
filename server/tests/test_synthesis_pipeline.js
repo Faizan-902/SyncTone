@@ -10,10 +10,10 @@ const axios = require('axios');
 const mongoose = require('mongoose');
 const { v4: uuidv4 } = require('uuid');
 
-const { createApp } = require('#/app');
-const { pool, connectPostgres, connectMongo } = require('#/db');
-const { Chapter } = require('#/models');
-const { config } = require('#/config');
+const { createApp } = require('../src/app');
+const { pool, connectPostgres, connectMongo } = require('../src/db');
+const { Chapter } = require('../src/models');
+const { config } = require('../src/config');
 
 async function runTests() {
   await connectPostgres();

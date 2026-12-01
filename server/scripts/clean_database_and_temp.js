@@ -22,8 +22,8 @@ const assert = require('assert');
 const mongoose = require('mongoose');
 const { Pool } = require('pg');
 const { v4: uuidv4 } = require('uuid');
-const { config } = require('#/config');
-const { Chapter } = require('#/models');
+const { config } = require('../src/config');
+const { Chapter } = require('../src/models');
 
 const BOILERPLATE_PATTERNS = [
   /The text on this page is estimated to be only \d+/i,

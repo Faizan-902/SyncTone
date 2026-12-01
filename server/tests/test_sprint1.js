@@ -10,10 +10,10 @@ const axios = require('axios');
 const mongoose = require('mongoose');
 const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
-const { createApp } = require('#/app');
-const { pool, connectMongo, connectPostgres } = require('#/db');
-const { Chapter } = require('#/models');
-const { config } = require('#/config');
+const { createApp } = require('../src/app');
+const { pool, connectMongo, connectPostgres } = require('../src/db');
+const { Chapter } = require('../src/models');
+const { config } = require('../src/config');
 
 const TEST_PORT = 4999;
 const BASE_URL = `http://127.0.0.1:${TEST_PORT}/api`;

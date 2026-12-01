@@ -24,13 +24,13 @@ const assert = require('assert');
 const axios = require('axios');
 const mongoose = require('mongoose');
 const { v4: uuidv4 } = require('uuid');
-const { createApp } = require('#/app');
-const { pool, connectMongo, connectPostgres } = require('#/db');
-const { Chapter } = require('#/models');
-const { config } = require('#/config');
-const { parseChapter } = require('#/engine/textParser');
-const { VoiceProfiler, VOICE_PALETTE, isGenericSpeakerKey } = require('#/engine/voiceProfiler');
-const { ttsEngine } = require('#/engine/ttsEngine');
+const { createApp } = require('../src/app');
+const { pool, connectMongo, connectPostgres } = require('../src/db');
+const { Chapter } = require('../src/models');
+const { config } = require('../src/config');
+const { parseChapter } = require('../src/engine/textParser');
+const { VoiceProfiler, VOICE_PALETTE, isGenericSpeakerKey } = require('../src/engine/voiceProfiler');
+const { ttsEngine } = require('../src/engine/ttsEngine');
 
 /**
  * Checks whether an audio buffer is non-silent.
@@ -466,7 +466,7 @@ async function runVoiceMatrixTests() {
     // -------------------------------------------------------------------------
     console.log('▶ [Test 6] Testing GET/POST /api/status/parser-config, POST /api/voices/assign & POST /api/parse/:chapter_id...');
 
-    const statusRouter = require('#/routes/status');
+    const statusRouter = require('../src/routes/status');
     const parserConfigPath = statusRouter.getParserConfigPath();
     const hadParserConfig = fs.existsSync(parserConfigPath);
     const prevParserConfigRaw = hadParserConfig ? fs.readFileSync(parserConfigPath, 'utf-8') : null;
