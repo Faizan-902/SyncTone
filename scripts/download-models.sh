@@ -9,7 +9,7 @@
 
 set -euo pipefail
 
-TARGET_DIR="${1:-${MODELS_CACHE_DIR:-novel-audio-synthesizer/kokoro-tts-backend/models_cache}}"
+TARGET_DIR="${1:-${MODELS_CACHE_DIR:-worker/models_cache}}"
 mkdir -p "${TARGET_DIR}"
 cd "${TARGET_DIR}"
 

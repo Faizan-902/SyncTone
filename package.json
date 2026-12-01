@@ -4,13 +4,14 @@
   "private": true,
   "description": "SyncTone Monorepo Workspace Root",
   "scripts": {
-    "build": "npm run build --prefix novel-audio-synthesizer/frontend",
-    "build:frontend": "npm run build --prefix novel-audio-synthesizer/frontend",
-    "dev:frontend": "npm run dev --prefix novel-audio-synthesizer/frontend",
-    "dev:backend": "npm run dev --prefix novel-audio-synthesizer/backend",
-    "start:backend": "npm start --prefix novel-audio-synthesizer/backend",
-    "test": "npm test --prefix novel-audio-synthesizer/backend",
-    "test:de": "npm run test:de --prefix novel-audio-synthesizer/backend"
+    "build": "npm run build --prefix client",
+    "build:frontend": "npm run build --prefix client",
+    "dev:frontend": "npm run dev --prefix client",
+    "dev:backend": "npm run dev --prefix server",
+    "start:backend": "npm start --prefix server",
+    "test": "npm test --prefix server",
+    "test:client": "npm test --prefix client",
+    "test:de": "npm run test:de --prefix server"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1169.0",

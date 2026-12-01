@@ -70,7 +70,7 @@ dev-dist/
 **/models_cache/*
 !**/models_cache/.gitkeep
 /models/
-!novel-audio-synthesizer/backend/src/models/
+!server/src/models/
 *.onnx
 *.bin
 *.pth
@@ -84,8 +84,10 @@ caddy_config/
 # Audio Buffers, Raw PCM Caches & Synthesized Outputs
 output/
 chapters/
-novel-audio-synthesizer/output/
-novel-audio-synthesizer/chapters/
+server/output/
+server/chapters/
+worker/output/
+worker/chapters/
 audio_cache/
 *.pcm
 *.raw
@@ -97,7 +99,7 @@ audio_cache/
 # Extracted Novel Text & EPUB Dialogue Datasets (Local Ingestion Only)
 **/hp1_extracted.json
 **/hp1_image_*.jpeg
-!novel-audio-synthesizer/frontend/public/covers/hp1_image_*.jpeg
+!client/public/covers/hp1_image_*.jpeg
 
 # Database Volumes & Local Data Mounts
 pg_data/

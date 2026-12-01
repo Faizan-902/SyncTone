@@ -1,0 +1,38 @@
+{
+  "name": "synctone-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SyncTone Express.js API Gateway, Engine & Data Models",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "prisma:generate": "prisma generate",
+    "prisma:validate": "prisma validate",
+    "prisma:studio": "prisma studio",
+    "seed:demos": "node scripts/seedDemos.js",
+    "test": "node tests/test_sprint1.js",
+    "test:de": "node tests/test_de_integrity.js",
+    "test:all": "node tests/test_security_audit.js && node tests/test_synthesis_pipeline.js && node tests/test_sprint1.js && node tests/test_voice_matrix.js && node tests/test_stress_audit.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1169.0",
+    "@prisma/client": "^5.22.0",
+    "@simplewebauthn/server": "^14.1.0",
+    "axios": "^1.6.8",
+    "cookie-parser": "^1.4.6",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.2.0",
+    "msedge-tts": "^2.1.0",
+    "multer": "^2.5.0",
+    "pg": "^8.11.3",
+    "uuid": "^9.0.1",
+    "ws": "^8.16.0"
+  },
+  "devDependencies": {
+    "prisma": "^5.22.0"
+  }
+}
