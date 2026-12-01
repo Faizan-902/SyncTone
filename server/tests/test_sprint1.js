@@ -232,7 +232,7 @@ async function runTests() {
   // ---------------------------------------------------------------------------
   console.log('▶ [Task 4] Testing Novel CRUD & Relational Integrity (/api/novels)...');
 
-  // 4.1 Any authenticated user (including reader) can upload/create their own community novel
+  // 4.1 Any authenticated user (including reader) can upload/create their own community novel + ingest chapter
   const readerCreateRes = await axios.post(
     `${BASE_URL}/novels`,
     { title: 'Reader Community Novel', channel: 'community' },
@@ -241,8 +241,18 @@ async function runTests() {
   if (readerCreateRes.status !== 201 || !readerCreateRes.data?.novel?.id) {
     throw new Error(`Expected 201 Created for reader novel upload, got ${readerCreateRes.status}`);
   }
-  await pool.query('DELETE FROM novels WHERE id = $1', [readerCreateRes.data.novel.id]);
-  console.log('  ✔ Authenticated upload verified: reader role created community novel (201)');
+  const readerNovelId = readerCreateRes.data.novel.id;
+  const readerChapterRes = await axios.post(
+    `${BASE_URL}/novels/${readerNovelId}/chapters`,
+    { title: 'Reader Own Chapter', text: 'Alice opened the door. "Hello!" she said.' },
+    { headers: { Cookie: readerTokenCookie } }
+  );
+  if (readerChapterRes.status !== 201 || !readerChapterRes.data?.chapter_id) {
+    throw new Error(`Expected 201 Created for reader chapter ingestion on own novel, got ${readerChapterRes.status}`);
+  }
+  await Chapter.deleteMany({ novel_id: readerNovelId });
+  await pool.query('DELETE FROM novels WHERE id = $1', [readerNovelId]);
+  console.log('  ✔ Authenticated upload verified: reader role created community novel & ingested chapter (201)');
 
   // 4.2 Invalid payload: Missing title
   try {

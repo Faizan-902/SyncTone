@@ -795,9 +795,6 @@ async function ingestChapter({ novelId, title, text, chapterNumber, requestedBy,
       throw { status: 401, message: 'Authenticated user account not found.' };
     }
     const effectiveRole = actorRole || userRes.rows[0].role;
-    if (effectiveRole === 'reader') {
-      throw { status: 403, message: "Forbidden: role 'reader' cannot ingest chapters." };
-    }
 
     // Fail fast on missing novel or non-owner before running heavy LLM/OCR parsing
     const preNovelCheck = await pool.query('SELECT id, added_by FROM novels WHERE id = $1', [novelId]);

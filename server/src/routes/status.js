@@ -195,7 +195,7 @@ router.get('/status/parser-config', (_req, res) => {
 });
 
 // POST /api/status/parser-config
-router.post('/status/parser-config', authenticateUser, requireRole('writer', 'admin'), (req, res) => {
+router.post('/status/parser-config', authenticateUser, (req, res) => {
   try {
     const payload = req.body && typeof req.body === 'object' ? req.body : {};
     const incomingOllamaUrl = payload?.ollama?.url;
@@ -220,7 +220,7 @@ router.post('/status/parser-config', authenticateUser, requireRole('writer', 'ad
 });
 
 // POST /api/status/parser-test
-router.post('/status/parser-test', authenticateUser, requireRole('writer', 'admin'), async (req, res) => {
+router.post('/status/parser-test', authenticateUser, async (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const rawEngine = String(body.engine || body.activeEngine || '').trim().toLowerCase();
   if (!rawEngine || !VALID_ENGINES.has(rawEngine)) {
