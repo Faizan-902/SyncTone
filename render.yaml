@@ -7,8 +7,8 @@ services:
     name: synctone-api
     runtime: docker
     plan: free
-    dockerfilePath: ./novel-audio-synthesizer/backend/Dockerfile
-    dockerContext: ./novel-audio-synthesizer/backend
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV

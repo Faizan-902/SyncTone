@@ -1,12 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "installCommand": "npm install --no-audit --no-fund && npm --prefix novel-audio-synthesizer/frontend install --no-audit --no-fund",
-  "buildCommand": "npm --prefix novel-audio-synthesizer/frontend run build",
-  "outputDirectory": "novel-audio-synthesizer/frontend/dist",
+  "installCommand": "npm install --no-audit --no-fund && npm --prefix client install --no-audit --no-fund",
+  "buildCommand": "npm --prefix client run build",
+  "outputDirectory": "client/dist",
   "functions": {
     "api/index.js": {
-      "includeFiles": "novel-audio-synthesizer/backend/src/**",
+      "includeFiles": "server/src/**",
       "maxDuration": 60
     }
   },

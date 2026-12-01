@@ -11,10 +11,10 @@ ENV NODE_ENV=production \
     HOME=/home/user \
     PATH="/opt/venv/bin:$PATH" \
     PYTHON_BIN="/opt/venv/bin/python3" \
-    KOKORO_MODEL_PATH="/app/kokoro-tts-backend/models_cache/kokoro-v1.0.onnx" \
-    KOKORO_VOICES_PATH="/app/kokoro-tts-backend/models_cache/voices-v1.0.bin" \
-    PARADEE_MODEL_PATH="/app/kokoro-tts-backend/models_cache/paradee-v1.2-int8.onnx" \
-    PARADEE_VOICES_PATH="/app/kokoro-tts-backend/models_cache/paradee-voices.json"
+    KOKORO_MODEL_PATH="/app/worker/models_cache/kokoro-v1.0.onnx" \
+    KOKORO_VOICES_PATH="/app/worker/models_cache/voices-v1.0.bin" \
+    PARADEE_MODEL_PATH="/app/worker/models_cache/paradee-v1.2-int8.onnx" \
+    PARADEE_VOICES_PATH="/app/worker/models_cache/paradee-voices.json"
 
 WORKDIR /app
 
@@ -48,19 +48,20 @@ RUN python3 -m venv /opt/venv && \
     ln -sf /opt/venv/bin/python /usr/bin/python
 
 # Install backend Node dependencies & generate Prisma Client
-COPY novel-audio-synthesizer/backend/package*.json ./
-COPY novel-audio-synthesizer/backend/prisma ./prisma
+COPY server/package*.json ./
+COPY server/prisma ./prisma
 RUN npm install --omit=dev && npx prisma generate
 
-# Copy backend source and model bootstrap script
-COPY novel-audio-synthesizer/backend/src ./src
+# Copy backend source, CLI seeders, and model bootstrap script
+COPY server/src ./src
+COPY server/scripts ./scripts
 COPY scripts/download-models.sh ./scripts/download-models.sh
 RUN chmod +x ./scripts/download-models.sh
 
 # Prepare runtime directories and optionally bake ONNX model weights into the image
-RUN mkdir -p /app/output/covers /app/chapters /app/models_cache /app/kokoro-tts-backend/models_cache && \
+RUN mkdir -p /app/output/covers /app/chapters /app/models_cache /app/worker/models_cache && \
     if [ "${BAKE_MODELS}" = "true" ]; then \
-      bash ./scripts/download-models.sh /app/kokoro-tts-backend/models_cache; \
+      bash ./scripts/download-models.sh /app/worker/models_cache; \
     fi && \
     chown -R user:user /app
 
@@ -71,4 +72,4 @@ EXPOSE 7860
 HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
   CMD curl -f http://localhost:7860/api/health || exit 1
 
-CMD ["sh", "-c", "bash ./scripts/download-models.sh /app/kokoro-tts-backend/models_cache && exec node src/index.js"]
+CMD ["sh", "-c", "bash ./scripts/download-models.sh /app/worker/models_cache && exec node src/index.js"]

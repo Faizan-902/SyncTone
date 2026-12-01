@@ -141,8 +141,8 @@ docker compose -f docker-compose.prod.yml --env-file .env config --quiet
 
 # 3. Pre-download ONNX neural TTS models (Kokoro-82M & Paradee-8M)
 echo "📥 Checking & downloading neural TTS model weights..."
-mkdir -p novel-audio-synthesizer/kokoro-tts-backend/models_cache
-bash scripts/download-models.sh novel-audio-synthesizer/kokoro-tts-backend/models_cache
+mkdir -p worker/models_cache
+bash scripts/download-models.sh worker/models_cache
 
 # 4. Build and start production stack
 echo "🚀 Building and starting SyncTone production containers..."

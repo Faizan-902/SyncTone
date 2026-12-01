@@ -49,7 +49,7 @@ await new Promise((resolve) => server.listen(PORT, resolve));
 console.log(`Preview server listening at http://localhost:${PORT}`);
 
 // 2. Playwright Launch
-const playwrightPath = path.join(rootDir, 'novel-audio-synthesizer/frontend/node_modules/playwright/index.mjs');
+const playwrightPath = path.join(rootDir, 'client/node_modules/playwright/index.mjs');
 const { chromium } = await import(playwrightPath);
 
 const browser = await chromium.launch({ headless: true });

@@ -93,7 +93,7 @@ services:
   # ==============================================================================
   api:
     build:
-      context: ./novel-audio-synthesizer/backend
+      context: ./server
       dockerfile: Dockerfile
     container_name: synctone-prod-api
     restart: always
@@ -119,10 +119,10 @@ services:
       SWIFT_CONTAINER_AUDIO: ${SWIFT_CONTAINER_AUDIO:-novel-chapters}
       SWIFT_CONTAINER_COVERS: ${SWIFT_CONTAINER_COVERS:-novel-covers}
       PYTHON_BIN: /opt/venv/bin/python3
-      KOKORO_MODEL_PATH: /app/kokoro-tts-backend/models_cache/kokoro-v1.0.onnx
-      KOKORO_VOICES_PATH: /app/kokoro-tts-backend/models_cache/voices-v1.0.bin
-      PARADEE_MODEL_PATH: /app/kokoro-tts-backend/models_cache/paradee-v1.2-int8.onnx
-      PARADEE_VOICES_PATH: /app/kokoro-tts-backend/models_cache/paradee-voices.json
+      KOKORO_MODEL_PATH: /app/worker/models_cache/kokoro-v1.0.onnx
+      KOKORO_VOICES_PATH: /app/worker/models_cache/voices-v1.0.bin
+      PARADEE_MODEL_PATH: /app/worker/models_cache/paradee-v1.2-int8.onnx
+      PARADEE_VOICES_PATH: /app/worker/models_cache/paradee-voices.json
       OLLAMA_URL: ${OLLAMA_URL:-http://localhost:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-mistral}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -132,7 +132,7 @@ services:
       - covers_data:/app/output/covers
       - chapters_data:/app/chapters
       - app_data:/app/data
-      - models_cache:/app/kokoro-tts-backend/models_cache
+      - models_cache:/app/worker/models_cache
       - models_cache:/app/models_cache
     networks:
       - synctone-net
@@ -147,7 +147,7 @@ services:
   # ==============================================================================
   worker:
     build:
-      context: ./novel-audio-synthesizer/kokoro-tts-backend
+      context: ./worker
       dockerfile: Dockerfile
     container_name: synctone-prod-worker
     restart: always
@@ -180,7 +180,7 @@ services:
       - chapters_data:/app/chapters
       - app_data:/app/data
       - models_cache:/app/models_cache
-      - models_cache:/app/kokoro-tts-backend/models_cache
+      - models_cache:/app/worker/models_cache
     networks:
       - synctone-net
 
@@ -189,7 +189,7 @@ services:
   # ==============================================================================
   frontend:
     build:
-      context: ./novel-audio-synthesizer/frontend
+      context: ./client
       dockerfile: Dockerfile
     container_name: synctone-prod-frontend
     restart: always
@@ -234,7 +234,7 @@ services:
   # ==============================================================================
   seed-demos:
     build:
-      context: ./novel-audio-synthesizer/backend
+      context: ./server
       dockerfile: Dockerfile
     container_name: synctone-prod-seeder
     profiles:
@@ -249,7 +249,7 @@ services:
     volumes:
       - shared_output:/app/output
       - covers_data:/app/output/covers
-      - models_cache:/app/kokoro-tts-backend/models_cache
+      - models_cache:/app/worker/models_cache
       - models_cache:/app/models_cache
     entrypoint: ["node", "src/scripts/seedDemos.js"]
     networks:

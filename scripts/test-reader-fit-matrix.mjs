@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
-const distDir = path.join(rootDir, 'novel-audio-synthesizer/frontend/dist');
+const distDir = path.join(rootDir, 'client/dist');
 
 // 1. Static SPA HTTP Server
 const mimeTypes = {
@@ -50,7 +50,7 @@ await new Promise((resolve) => server.listen(PORT, resolve));
 console.log(`Fit matrix test server listening on http://localhost:${PORT}`);
 
 // 2. Playwright Chromium Launch
-const playwrightPath = path.join(rootDir, 'novel-audio-synthesizer/frontend/node_modules/playwright/index.mjs');
+const playwrightPath = path.join(rootDir, 'client/node_modules/playwright/index.mjs');
 const { chromium } = await import(playwrightPath);
 const browser = await chromium.launch({ headless: true });
 

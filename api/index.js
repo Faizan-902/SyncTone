@@ -1,5 +1,5 @@
-const { createApp } = require('../novel-audio-synthesizer/backend/src/app');
-const { connectMongo, connectPostgres, pool } = require('../novel-audio-synthesizer/backend/src/db');
+const { createApp } = require('../server/src/app');
+const { connectMongo, connectPostgres, pool } = require('../server/src/db');
 
 let appInstance = null;
 let initPromise = null;
@@ -13,7 +13,7 @@ async function ensureInitialized() {
       const [mongoRes, pgRes] = await Promise.allSettled([
         connectMongo(),
         connectPostgres().then(async () => {
-          const { ensureVoiceCatalog } = require('../novel-audio-synthesizer/backend/src/scripts/seedDemos');
+          const { ensureVoiceCatalog } = require('../server/scripts/seedDemos');
           await ensureVoiceCatalog(pool);
         }),
       ]);
