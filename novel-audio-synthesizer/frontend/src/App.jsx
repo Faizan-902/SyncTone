@@ -933,15 +933,12 @@ function AppContent() {
               </div>
             )}
 
-            {/* VIEW 1 & 1B: NOVEL CATALOG (Library & Archive unified instance) */}
+            {/* VIEW 1 & 1B: NOVEL CATALOG (Library Showcase vs Archive Index) */}
             {(view === 'catalog' || view === 'archive') && (
-              <ErrorBoundary resetKey={view === 'catalog' || view === 'archive' ? 'catalog' : pathname} friendlyMessage="Couldn't load library catalog.">
+              <ErrorBoundary resetKey={view === 'archive' ? 'archive' : pathname} friendlyMessage="Couldn't load library catalog.">
                 <NovelCatalog
-                  initialChannel={view === 'archive' ? 'all' : 'verified'}
-                  onChannelChange={(ch) => {
-                    if (ch === 'all' && view !== 'archive') navigate('/archive');
-                    else if (ch === 'verified' && view !== 'catalog') navigate('/');
-                  }}
+                  mode={view === 'archive' ? 'archive' : 'library'}
+                  initialChannel={view === 'archive' ? (pathname === '/community' ? 'community' : 'all') : 'verified'}
                   onSelectNovel={handleSelectNovel}
                   onSelectChapter={handleSelectChapter}
                   onOpenAddNovel={() => setShowAddNovelModal(true)}

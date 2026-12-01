@@ -36,6 +36,7 @@ const getCachedNovelsForChannel = (ch) => {
 };
 
 export default function NovelCatalog({
+  mode = 'library', // 'library' | 'archive'
   initialChannel = 'verified',
   onChannelChange,
   onSelectNovel,
@@ -46,12 +47,18 @@ export default function NovelCatalog({
   onOpenAuth,
   onNavigate,
 }) {
+  const isArchiveMode = mode === 'archive';
   const { user, isAuthenticated } = useAuth();
   const isWriterOrAdmin = user && (user.role === 'writer' || user.role === 'admin');
 
   const [channel, setChannel] = useState(initialChannel); // 'verified' | 'community' | 'all'
   const [novels, setNovels] = useState(() => getCachedNovelsForChannel(initialChannel) || []);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(() => Boolean(getCachedNovelsForChannel(initialChannel)?.length));
+  const [sortBy, setSortBy] = useState(() => (mode === 'archive' ? 'title_asc' : 'featured'));
+
+  useEffect(() => {
+    setSortBy(isArchiveMode ? 'title_asc' : 'featured');
+  }, [isArchiveMode]);
 
   useEffect(() => {
     if (initialChannel && initialChannel !== channel) {
@@ -167,7 +174,7 @@ export default function NovelCatalog({
     return ['ALL', ...Array.from(set).slice(0, 4)];
   }, [novels]);
 
-  // Filter novels by search query and genre chip
+  // Filter and sort novels by search query, genre chip, and selected sort mode
   const filteredNovels = useMemo(() => {
     let result = novels;
     if (selectedGenre !== 'ALL') {
@@ -175,16 +182,41 @@ export default function NovelCatalog({
         (n) => (n.global_tone || '').toUpperCase() === selectedGenre
       );
     }
-    if (!debouncedSearch.trim()) return result;
-    const q = debouncedSearch.toLowerCase().trim();
-    return result.filter((n) => {
-      const titleMatch = (n.title || '').toLowerCase().includes(q);
-      const synopsisMatch = (n.synopsis || '').toLowerCase().includes(q);
-      const authorMatch = (n.author_username || '').toLowerCase().includes(q);
-      const narratorMatch = (n.narrator_name || '').toLowerCase().includes(q);
-      return titleMatch || synopsisMatch || authorMatch || narratorMatch;
-    });
-  }, [novels, debouncedSearch, selectedGenre]);
+    if (debouncedSearch.trim()) {
+      const q = debouncedSearch.toLowerCase().trim();
+      result = result.filter((n) => {
+        const titleMatch = (n.title || '').toLowerCase().includes(q);
+        const synopsisMatch = (n.synopsis || '').toLowerCase().includes(q);
+        const authorMatch = (n.author_username || '').toLowerCase().includes(q);
+        const narratorMatch = (n.narrator_name || '').toLowerCase().includes(q);
+        return titleMatch || synopsisMatch || authorMatch || narratorMatch;
+      });
+    }
+    if (sortBy === 'title_asc') {
+      return [...result].sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
+    }
+    if (sortBy === 'author_asc') {
+      return [...result].sort((a, b) =>
+        String(a.author_username || 'SyncTone').localeCompare(String(b.author_username || 'SyncTone'))
+      );
+    }
+    if (sortBy === 'chapters_desc') {
+      return [...result].sort((a, b) => Number(b.chapter_count || 0) - Number(a.chapter_count || 0));
+    }
+    return result;
+  }, [novels, debouncedSearch, selectedGenre, sortBy]);
+
+  const archiveStats = useMemo(() => {
+    let chapters = 0;
+    let verified = 0;
+    let community = 0;
+    for (const n of novels) {
+      chapters += Number(n?.chapter_count || 0);
+      if ((n?.channel || 'verified') === 'community') community += 1;
+      else verified += 1;
+    }
+    return { total: novels.length, chapters, verified, community };
+  }, [novels]);
 
   // Auto-reset invalid genre filter across channels
   useEffect(() => {
@@ -292,9 +324,9 @@ export default function NovelCatalog({
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, []);
 
-  // Netflix & Amazon Prime style 5-second automatic rotation timer (swipes every 5000ms)
+  // Netflix & Amazon Prime style 5-second automatic rotation timer (library mode only)
   useEffect(() => {
-    if (debouncedSearch || isBillboardPaused || novels.length <= 1) return;
+    if (isArchiveMode || debouncedSearch || isBillboardPaused || novels.length <= 1) return;
 
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
@@ -305,7 +337,7 @@ export default function NovelCatalog({
     }, 5000);
 
     return () => clearInterval(timer);
-  }, [debouncedSearch, isBillboardPaused, novels.length, featuredIndex]);
+  }, [isArchiveMode, debouncedSearch, isBillboardPaused, novels.length, featuredIndex]);
 
   // Featured Hero Novel (cycles automatically across all novels in active channel)
   const featuredNovel = useMemo(() => {
@@ -399,9 +431,47 @@ export default function NovelCatalog({
       {!showFullPageSkeleton && !error && (
         <>
           {/* ================================================================= */}
-          {/* 2. NOIR MONOCHROME HERO STAGE (Tall Stage Gradient & 3D Cover)    */}
+          {/* 2A. ARCHIVE INDEX DIRECTORY HEADER (Shown exclusively on /archive) */}
           {/* ================================================================= */}
-          {featuredNovel && !searchQuery.trim() && (
+          {isArchiveMode && (
+            <section
+              className="max-w-[1720px] mx-auto w-full rounded-3xl p-6 sm:p-8 border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-sm space-y-5"
+              aria-label="Archive Directory Header"
+              data-testid="archive-directory-header"
+            >
+              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                <div className="space-y-2">
+                  <span className="inline-flex items-center gap-2 px-3 py-1 text-[11px] font-mono tracking-wider uppercase border border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--text-main)] rounded-full">
+                    <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                    <span>COMPLETE DIGITAL ARCHIVE // INDEX</span>
+                  </span>
+                  <h1 className="font-sans font-black text-3xl sm:text-5xl tracking-tight uppercase text-[var(--text-main)]">
+                    Archive &amp; Repertory Index
+                  </h1>
+                  <p className="text-xs sm:text-sm font-sans text-[var(--text-sub)] max-w-2xl">
+                    Browse every unabridged classic and community upload in alphabetical or chapter-scope order without editorial rotation.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                  <span className="px-3 py-1.5 rounded-full bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-main)] font-bold">
+                    {archiveStats.total} VOLUMES
+                  </span>
+                  <span className="px-3 py-1.5 rounded-full bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-sub)]">
+                    {archiveStats.chapters} CHAPTERS
+                  </span>
+                  <span className="px-3 py-1.5 rounded-full bg-[var(--bg-card)] border border-[var(--border-subtle)] text-[var(--text-sub)]">
+                    {archiveStats.verified} VERIFIED · {archiveStats.community} COMMUNITY
+                  </span>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* ================================================================= */}
+          {/* 2. NOIR MONOCHROME HERO STAGE (Library Mode Showcase Only)        */}
+          {/* ================================================================= */}
+          {!isArchiveMode && featuredNovel && !searchQuery.trim() && (
             <section
               className="relative w-full -mx-4 sm:-mx-8 -mt-6 mb-10 px-4 sm:px-8 lg:px-12 pt-8 pb-14 border-b border-[var(--border-subtle)] flex flex-col justify-between transition-all duration-300 bg-[var(--bg-surface)]"
               aria-label="Featured Novel Billboard"
@@ -613,9 +683,9 @@ export default function NovelCatalog({
           )}
 
           {/* ================================================================= */}
-          {/* 3. SECTION 1: TOP 10 NUMBERED CAROUSEL (<ol> List with Controls)  */}
+          {/* 3. SECTION 1: TOP 10 NUMBERED CAROUSEL (Library Showcase Only)    */}
           {/* ================================================================= */}
-          {top10Novels.length > 0 && !searchQuery.trim() && (
+          {!isArchiveMode && top10Novels.length > 0 && !searchQuery.trim() && (
             <section className="space-y-4 pt-2 w-full max-w-full overflow-hidden" aria-label="Top 10 Audiobooks">
               <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
                 <div className="flex flex-col gap-0.5">
@@ -720,10 +790,10 @@ export default function NovelCatalog({
                 <div className="flex flex-col gap-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[11px] font-mono text-[var(--text-sub)] uppercase tracking-wider">
-                      // ARCHIVE CATALOG —
+                      {isArchiveMode ? '// FULL INDEX —' : '// LIBRARY CATALOG —'}
                     </span>
                     <h2 className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--text-main)]">
-                      Novel Library
+                      {isArchiveMode ? 'Sorted Archive' : 'Novel Library'}
                     </h2>
                     {isLoading && novels.length === 0 && (
                       <span
@@ -830,6 +900,19 @@ export default function NovelCatalog({
                       <span>☱ 3D Bookshelf</span>
                     </button>
                   </div>
+
+                  {/* Catalog Sort Selector */}
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                    aria-label="Sort novels"
+                    className="px-3 py-1.5 text-[11px] font-mono uppercase tracking-wider rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-main)] cursor-pointer focus:outline-none focus:border-[var(--border-strong)]"
+                  >
+                    <option value="featured">Sort: Featured</option>
+                    <option value="title_asc">Sort: Title A–Z</option>
+                    <option value="author_asc">Sort: Author A–Z</option>
+                    <option value="chapters_desc">Sort: Most Chapters</option>
+                  </select>
                 </div>
               </div>
 

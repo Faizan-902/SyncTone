@@ -184,6 +184,38 @@ describe('Milestone 2 — Novel Catalog & Details', () => {
       fireEvent.mouseLeave(bookStage);
       expect(screen.queryByText('Paused')).not.toBeInTheDocument();
     });
+
+    it('renders distinct Archive Index directory without Library hero billboard or Top 10 carousel in archive mode', async () => {
+      const listSpy = vi.spyOn(api.novels, 'list').mockResolvedValue({ novels: MOCK_NOVELS });
+
+      render(
+        <AuthProvider>
+          <NovelCatalog mode="archive" initialChannel="all" onSelectNovel={vi.fn()} />
+        </AuthProvider>
+      );
+
+      await waitFor(() => {
+        expect(listSpy).toHaveBeenCalledWith(undefined);
+        expect(screen.getByTestId('archive-directory-header')).toBeInTheDocument();
+      });
+
+      expect(screen.getByText(/Archive & Repertory Index/i)).toBeInTheDocument();
+      expect(screen.getByText('2 VOLUMES')).toBeInTheDocument();
+      expect(screen.getByText('3 CHAPTERS')).toBeInTheDocument();
+      expect(screen.queryByTestId('featured-novel-billboard')).not.toBeInTheDocument();
+      expect(screen.queryByText(/Top 10 Today in Audiobooks/i)).not.toBeInTheDocument();
+
+      // Default sort in archive mode is alphabetical Title A-Z
+      const sortSelect = screen.getByLabelText('Sort novels');
+      expect(sortSelect.value).toBe('title_asc');
+
+      const cardsBefore = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent);
+      expect(cardsBefore[0]).toContain("Harry Potter");
+
+      // Re-sorting by Most Chapters reverses order since n-1 has 2 chapters and n-2 has 1
+      fireEvent.change(sortSelect, { target: { value: 'chapters_desc' } });
+      expect(sortSelect.value).toBe('chapters_desc');
+    });
   });
 
   describe('NovelDetails', () => {
