@@ -29,9 +29,9 @@ async function runCloudAdapterTests() {
     process.env.LOW_MEMORY_MODE = 'true';
     process.env.DATABASE_URL = 'postgresql://user:pass@ep-cool.neon.tech/neondb?sslmode=require';
 
-    delete require.cache[require.resolve('./src/config')];
-    delete require.cache[require.resolve('./src/services/storageService')];
-    delete require.cache[require.resolve('./src/engine/ttsWorkerPool')];
+    delete require.cache[require.resolve('#/config')];
+    delete require.cache[require.resolve('#/services/storageService')];
+    delete require.cache[require.resolve('#/engine/ttsWorkerPool')];
 
     const { config } = require('#/config');
     const { storageService } = require('#/services/storageService');
@@ -55,9 +55,9 @@ async function runCloudAdapterTests() {
     console.log('  ✔ [2/4] Cloud env parsing, Supabase S3 URL & LOW_MEMORY_MODE verified');
   } finally {
     process.env = origEnv;
-    delete require.cache[require.resolve('./src/config')];
-    delete require.cache[require.resolve('./src/services/storageService')];
-    delete require.cache[require.resolve('./src/engine/ttsWorkerPool')];
+    delete require.cache[require.resolve('#/config')];
+    delete require.cache[require.resolve('#/services/storageService')];
+    delete require.cache[require.resolve('#/engine/ttsWorkerPool')];
   }
 
   // 3. Verify Vercel / HF Spaces dynamic CORS handling on Express app
@@ -134,8 +134,8 @@ async function runCloudAdapterTests() {
       process.env.S3_ACCESS_KEY_ID = 'k';
       process.env.S3_SECRET_ACCESS_KEY = 's';
       process.env.S3_BUCKET_AUDIO = 'synctone-audio';
-      delete require.cache[require.resolve('./src/config')];
-      delete require.cache[require.resolve('./src/services/storageService')];
+      delete require.cache[require.resolve('#/config')];
+      delete require.cache[require.resolve('#/services/storageService')];
 
       const { storageService } = require('#/services/storageService');
       const putRes = await storageService.putObject({
@@ -165,8 +165,8 @@ async function runCloudAdapterTests() {
     } finally {
       S3Client.prototype.send = origSend;
       process.env = envBackup;
-      delete require.cache[require.resolve('./src/config')];
-      delete require.cache[require.resolve('./src/services/storageService')];
+      delete require.cache[require.resolve('#/config')];
+      delete require.cache[require.resolve('#/services/storageService')];
       try {
         const fs = require('fs');
         const path = require('path');
@@ -184,8 +184,8 @@ async function runCloudAdapterTests() {
       process.env.STORAGE_PROVIDER = 'mongodb';
       delete process.env.S3_ACCESS_KEY_ID;
       delete process.env.S3_SECRET_ACCESS_KEY;
-      delete require.cache[require.resolve('./src/config')];
-      delete require.cache[require.resolve('./src/services/storageService')];
+      delete require.cache[require.resolve('#/config')];
+      delete require.cache[require.resolve('#/services/storageService')];
 
       const { storageService } = require('#/services/storageService');
       assert.strictEqual(storageService.isMongoStorageConfigured(), true, 'Mongo GridFS provider enabled');
@@ -197,8 +197,8 @@ async function runCloudAdapterTests() {
       console.log('  ✔ [5/5] MongoDB GridFS storage provider (STORAGE_PROVIDER=mongodb) verified');
     } finally {
       process.env = envBackup;
-      delete require.cache[require.resolve('./src/config')];
-      delete require.cache[require.resolve('./src/services/storageService')];
+      delete require.cache[require.resolve('#/config')];
+      delete require.cache[require.resolve('#/services/storageService')];
     }
   }
 
