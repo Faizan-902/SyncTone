@@ -1066,6 +1066,11 @@ function AppContent() {
                   <ProfileView
                     onOpenAuth={handleOpenAuth}
                     onNavigateHome={() => handleNavigate('catalog')}
+                    onNavigate={handleNavigate}
+                    onSelectNovel={handleSelectNovel}
+                    onSelectChapter={handleSelectChapter}
+                    onOpenSettings={() => setShowSettings(true)}
+                    ttsEngine={audioSync.ttsEngine}
                   />
                 </Suspense>
               </ErrorBoundary>

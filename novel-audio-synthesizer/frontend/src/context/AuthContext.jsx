@@ -294,6 +294,32 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const refreshSession = useCallback(async () => {
+    try {
+      const data = await api.auth.me();
+      if (data?.user) {
+        setUser(data.user);
+        return data.user;
+      }
+    } catch (_) {}
+    return null;
+  }, []);
+
+  const updateProfile = useCallback(async (payload) => {
+    setError(null);
+    try {
+      const data = await api.auth.profile.update(payload);
+      if (data?.user) {
+        setUser((prev) => ({ ...(prev || {}), ...data.user }));
+        return { success: true, user: data.user };
+      }
+      return { success: false, error: 'Profile update failed' };
+    } catch (err) {
+      const msg = err instanceof ApiError ? err.message : err.message || 'Profile update failed';
+      return { success: false, error: msg };
+    }
+  }, []);
+
   const clearError = useCallback(() => setError(null), []);
 
   const role = user?.role || null;
@@ -318,6 +344,8 @@ export function AuthProvider({ children }) {
       loginWithOAuth,
       loginWithGithub,
       logout,
+      refreshSession,
+      updateProfile,
       clearError,
     }),
     [
@@ -336,6 +364,8 @@ export function AuthProvider({ children }) {
       loginWithOAuth,
       loginWithGithub,
       logout,
+      refreshSession,
+      updateProfile,
       clearError,
     ]
   );

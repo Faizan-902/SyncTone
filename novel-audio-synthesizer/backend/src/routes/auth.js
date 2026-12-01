@@ -1378,4 +1378,195 @@ router.get('/auth/me', authenticateUser, (req, res) => {
   return res.json({ user: req.user });
 });
 
+/**
+ * Validates avatar URL / preset / small safe image data URI.
+ */
+function sanitizeAvatarUrl(rawUrl) {
+  if (rawUrl === null || rawUrl === undefined || rawUrl === '') return null;
+  if (typeof rawUrl !== 'string') return { error: 'avatar_url must be a string or null.' };
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > 350000) return { error: 'avatar_url exceeds maximum allowed size.' };
+  const isHttp = /^https?:\/\/[^\s"'<>]+$/i.test(trimmed);
+  const isLocalStatic = /^\/(?:static|covers)\/[a-zA-Z0-9._/-]+$/.test(trimmed);
+  const isSafeDataImg = /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed);
+  if (!isHttp && !isLocalStatic && !isSafeDataImg) {
+    return { error: 'Invalid avatar_url format. Use https://, /covers/, or a base64 image.' };
+  }
+  return trimmed;
+}
+
+/**
+ * GET /api/auth/profile
+ * Returns complete account profile, linked OAuth providers, passkey count, and user-authored novels.
+ */
+router.get('/auth/profile', authenticateUser, async (req, res) => {
+  try {
+    await ensureAuthSchemaTables(pool);
+    const userId = req.user.id;
+
+    const [userRes, oauthRes, passkeyRes, novelsRes] = await Promise.all([
+      pool.query(
+        `SELECT id, username, email, role, avatar_url, created_at, updated_at,
+                (password_hash IS NOT NULL) AS has_password
+         FROM users
+         WHERE id = $1
+         LIMIT 1`,
+        [userId]
+      ),
+      pool.query(
+        `SELECT provider, provider_email, avatar_url, created_at
+         FROM oauth_accounts
+         WHERE user_id = $1
+         ORDER BY created_at ASC`,
+        [userId]
+      ),
+      pool.query('SELECT COUNT(*)::int AS cnt FROM user_passkeys WHERE user_id = $1', [userId]),
+      pool.query(
+        `SELECT n.id, n.title, n.synopsis, n.channel, n.status, n.cover_object, n.global_tone, n.created_at,
+                COUNT(c.id)::int AS chapter_count
+         FROM novels n
+         LEFT JOIN chapters c ON c.novel_id = n.id
+         WHERE n.added_by = $1
+         GROUP BY n.id
+         ORDER BY n.created_at DESC
+         LIMIT 25`,
+        [userId]
+      ),
+    ]);
+
+    if (userRes.rows.length === 0) {
+      return res.status(404).json({ error: 'User account not found.' });
+    }
+
+    return res.json({
+      user: userRes.rows[0],
+      oauthAccounts: oauthRes.rows,
+      passkeyCount: passkeyRes.rows[0]?.cnt || 0,
+      authoredNovels: novelsRes.rows,
+    });
+  } catch (err) {
+    console.error('[Auth Profile GET Error]:', err.message);
+    return res.status(500).json({ error: 'Failed to load profile.' });
+  }
+});
+
+/**
+ * PATCH /api/auth/profile
+ * Updates authenticated user's username and/or avatar_url and refreshes JWT session cookie.
+ */
+router.patch('/auth/profile', authenticateUser, async (req, res) => {
+  try {
+    await ensureAuthSchemaTables(pool);
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    const hasUsername = Object.prototype.hasOwnProperty.call(body, 'username');
+    const hasAvatar = Object.prototype.hasOwnProperty.call(body, 'avatar_url');
+
+    if (!hasUsername && !hasAvatar) {
+      return res.status(400).json({ error: 'Provide username or avatar_url to update.' });
+    }
+
+    let nextUsername = null;
+    if (hasUsername) {
+      if (typeof body.username !== 'string') {
+        return res.status(400).json({ error: 'Invalid username. Must be a string between 3 and 50 characters.' });
+      }
+      const cleaned = body.username.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+      if (cleaned.length < 3 || cleaned.length > 50) {
+        return res.status(400).json({ error: 'Username must be between 3 and 50 characters.' });
+      }
+      nextUsername = cleaned;
+    }
+
+    let nextAvatar = undefined;
+    if (hasAvatar) {
+      const sanitized = sanitizeAvatarUrl(body.avatar_url);
+      if (sanitized && typeof sanitized === 'object' && sanitized.error) {
+        return res.status(400).json({ error: sanitized.error });
+      }
+      nextAvatar = sanitized;
+    }
+
+    const updateRes = await pool.query(
+      `UPDATE users
+       SET username = COALESCE($2, username),
+           avatar_url = CASE WHEN $3::boolean THEN $4 ELSE avatar_url END,
+           updated_at = now()
+       WHERE id = $1
+       RETURNING id, username, email, role, avatar_url, created_at, updated_at,
+                 (password_hash IS NOT NULL) AS has_password`,
+      [req.user.id, nextUsername, hasAvatar, nextAvatar ?? null]
+    );
+
+    if (updateRes.rows.length === 0) {
+      return res.status(404).json({ error: 'User account not found.' });
+    }
+
+    const updatedRow = updateRes.rows[0];
+    const session = issueSessionCookie(res, updatedRow);
+    return res.json({
+      message: 'Profile updated successfully',
+      token: session.token,
+      user: { ...updatedRow },
+    });
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'That username is already taken.' });
+    }
+    console.error('[Auth Profile PATCH Error]:', err.message);
+    return res.status(500).json({ error: 'Failed to update profile.' });
+  }
+});
+
+/**
+ * POST /api/auth/password
+ * Changes an existing password (verifying currentPassword) or sets an initial password for OAuth/Passkey accounts.
+ */
+router.post('/auth/password', authenticateUser, async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    const { currentPassword, newPassword } = body;
+
+    if (typeof newPassword !== 'string' || newPassword.length < 6 || newPassword.length > 200) {
+      return res.status(400).json({ error: 'New password must be between 6 and 200 characters.' });
+    }
+
+    const checkRes = await pool.query(
+      `SELECT id,
+              (password_hash IS NOT NULL) AS has_password,
+              (password_hash IS NOT NULL AND password_hash = crypt($2, password_hash)) AS current_matches
+       FROM users
+       WHERE id = $1
+       LIMIT 1`,
+      [req.user.id, typeof currentPassword === 'string' ? currentPassword : '']
+    );
+
+    if (checkRes.rows.length === 0) {
+      return res.status(404).json({ error: 'User account not found.' });
+    }
+
+    const row = checkRes.rows[0];
+    if (row.has_password) {
+      if (typeof currentPassword !== 'string' || !currentPassword) {
+        return res.status(400).json({ error: 'Current password is required.' });
+      }
+      if (!row.current_matches) {
+        return res.status(401).json({ error: 'Current password is incorrect.' });
+      }
+    }
+
+    await pool.query(
+      `UPDATE users
+       SET password_hash = crypt($2, gen_salt('bf')), updated_at = now()
+       WHERE id = $1`,
+      [req.user.id, newPassword]
+    );
+
+    return res.json({ ok: true, has_password: true, message: 'Password updated successfully.' });
+  } catch (err) {
+    console.error('[Auth Password Update Error]:', err.message);
+    return res.status(500).json({ error: 'Failed to update password.' });
+  }
+});
+
 module.exports = router;

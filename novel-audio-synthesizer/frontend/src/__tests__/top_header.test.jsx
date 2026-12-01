@@ -193,4 +193,19 @@ describe('TopHeader Navigation & Cast Roster Decoupling', () => {
     expect(uploadStudioButton).toHaveAttribute('aria-current', 'page');
     expect(uploadStudioButton.className).toContain('bg-[var(--accent)]');
   });
+
+  it('renders + PROFILE tab for both guests and signed-in users and navigates cleanly', () => {
+    const handleNavigate = vi.fn();
+    renderTopHeader({
+      view: 'profile',
+      onNavigate: handleNavigate,
+    });
+
+    const profileTab = screen.getByRole('button', { name: '+ PROFILE' });
+    expect(profileTab).toHaveAttribute('aria-current', 'page');
+    expect(profileTab.className).toContain('bg-[var(--accent)]');
+
+    fireEvent.click(profileTab);
+    expect(handleNavigate).toHaveBeenCalledWith('profile');
+  });
 });

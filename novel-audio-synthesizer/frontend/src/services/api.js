@@ -177,6 +177,11 @@ export const api = {
       list: () => api.get('/auth/passkeys'),
       remove: (credentialId) => api.delete(`/auth/passkeys/${encodeURIComponent(credentialId)}`),
     },
+    profile: {
+      get: () => api.get('/auth/profile'),
+      update: (payload) => api.patch('/auth/profile', payload),
+      changePassword: (payload) => api.post('/auth/password', payload),
+    },
   },
 
   // Novels Endpoints
@@ -266,6 +271,8 @@ export const api = {
     },
     saveProgress: ({ novel_id, chapter_id, segment_order = 0, position_ms = 0, user_id }) =>
       api.post('/playback/progress', { novel_id, chapter_id, segment_order, position_ms, user_id }),
+    history: () => api.get('/playback/history'),
+    removeHistory: (novelId) => api.delete(`/playback/history/${encodeURIComponent(novelId)}`),
   },
 
   // Status & Health

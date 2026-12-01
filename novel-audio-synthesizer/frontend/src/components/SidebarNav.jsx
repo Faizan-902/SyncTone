@@ -111,6 +111,17 @@ export default function SidebarNav({
           <Icon name="plus" className="w-4 h-4" />
           <span>Upload</span>
         </button>
+
+        <button
+          onClick={() => onNavigate('profile')}
+          className={`flex flex-col items-center gap-0.5 py-1 px-2 text-[9px] font-mono uppercase tracking-wider transition-all duration-100 ease-out active:scale-95 cursor-pointer ${
+            currentView === 'profile' ? 'text-[var(--text-main)] font-bold' : 'text-[var(--text-sub)]'
+          }`}
+          aria-label="Profile"
+        >
+          <Icon name="user" className="w-4 h-4" />
+          <span>Profile</span>
+        </button>
       </nav>
     </>
   );

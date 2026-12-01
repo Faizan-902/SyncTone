@@ -153,4 +153,66 @@ router.get('/playback/progress', authenticateUser, async (req, res) => {
   }
 });
 
+// GET /api/playback/history
+// Lists the signed-in user's recent reading/listening bookmarks across all novels
+router.get('/playback/history', authenticateUser, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `
+      SELECT vh.id, vh.user_id, vh.novel_id, vh.chapter_id, vh.segment_order, vh.position_ms, vh.updated_at,
+             n.title AS novel_title, n.cover_object, n.global_tone, n.channel,
+             au.username AS author_username,
+             c.chapter_number, c.title AS chapter_title, c.total_duration_ms
+      FROM v_playback_history vh
+      JOIN novels n ON n.id = vh.novel_id
+      LEFT JOIN users au ON au.id = n.added_by
+      LEFT JOIN chapters c ON c.id = vh.chapter_id
+      WHERE vh.user_id = $1
+      ORDER BY vh.updated_at DESC
+      LIMIT 30;
+      `,
+      [req.user.id]
+    );
+
+    return res.json({ history: result.rows });
+  } catch (err) {
+    console.error('[Playback] Error listing history:', err.message);
+    return res.status(500).json({ error: 'Failed to load playback history' });
+  }
+});
+
+// DELETE /api/playback/history/:novel_id
+// Clears a single novel's saved reading/listening bookmark for the authenticated user
+router.delete('/playback/history/:novel_id', authenticateUser, async (req, res) => {
+  const { novel_id } = req.params;
+  if (!novel_id || !UUID_REGEX.test(novel_id)) {
+    return res.status(400).json({ error: 'Invalid novel_id UUID.' });
+  }
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    await client.query(
+      `DELETE FROM playback_positions
+       WHERE history_id IN (
+         SELECT id FROM playback_history WHERE user_id = $1 AND novel_id = $2
+       )`,
+      [req.user.id, novel_id]
+    );
+    const delRes = await client.query(
+      'DELETE FROM playback_history WHERE user_id = $1 AND novel_id = $2 RETURNING id',
+      [req.user.id, novel_id]
+    );
+    await client.query('COMMIT');
+    return res.json({ ok: true, deleted: delRes.rowCount > 0 });
+  } catch (err) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    console.error('[Playback] Error deleting history:', err.message);
+    return res.status(500).json({ error: 'Failed to clear playback history' });
+  } finally {
+    if (client) client.release();
+  }
+});
+
 module.exports = router;

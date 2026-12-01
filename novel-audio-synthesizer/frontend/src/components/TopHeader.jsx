@@ -4,7 +4,7 @@ import { useTheme } from '../context/ThemeContext';
 import { preloadAuthModal, preloadSettingsModal, preloadCharacterRoster } from '../App';
 import {
   IconSettings,
-  IconShield,
+  IconUser,
   IconSyncToneLogo,
 } from './icons';
 
@@ -117,20 +117,18 @@ export default function TopHeader({
             >
               + UPLOAD<span className="hidden lg:inline"> STUDIO</span>
             </button>
-            {isAuthenticated && (
-              <button
-                onClick={() => onNavigate?.('profile')}
-                aria-current={view === 'profile' ? 'page' : undefined}
-                className={`transition-all duration-200 px-2 lg:px-3 py-1 rounded-full cursor-pointer uppercase shrink-0 ${
-                  view === 'profile'
-                    ? 'bg-[var(--accent)] text-[var(--on-accent)] font-bold shadow-xs'
-                    : 'text-[var(--text-sub)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
-                }`}
-                title="Profile & Passkeys"
-              >
-                + PROFILE
-              </button>
-            )}
+            <button
+              onClick={() => onNavigate?.('profile')}
+              aria-current={view === 'profile' ? 'page' : undefined}
+              className={`transition-all duration-200 px-2 lg:px-3 py-1 rounded-full cursor-pointer uppercase shrink-0 ${
+                view === 'profile'
+                  ? 'bg-[var(--accent)] text-[var(--on-accent)] font-bold shadow-xs'
+                  : 'text-[var(--text-sub)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+              }`}
+              title="Profile, History & Security"
+            >
+              + PROFILE
+            </button>
           </nav>
         </div>
 
@@ -192,12 +190,15 @@ export default function TopHeader({
                     ? 'bg-[var(--accent)] text-[var(--on-accent)] border-[var(--accent)] font-bold'
                     : 'bg-[var(--bg-card)] text-[var(--text-main)] border-[var(--border-strong)] hover:border-[var(--text-main)]'
                 }`}
-                title="Open Profile & Passkey Settings"
-                aria-label="Profile and Passkeys"
+                title="Open User Profile"
+                aria-label="Open User Profile"
               >
-                <IconShield className="w-3 h-3 shrink-0" />
+                {user?.avatar_url ? (
+                  <img src={user.avatar_url} alt="" className="w-3.5 h-3.5 rounded-full object-cover shrink-0" />
+                ) : (
+                  <IconUser className="w-3 h-3 shrink-0" />
+                )}
                 <span className="truncate max-w-[90px]">{user?.username || role}</span>
-                <span className="hidden md:inline opacity-70">• PASSKEYS</span>
               </button>
               <button
                 onClick={logout}
