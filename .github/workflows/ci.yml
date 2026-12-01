@@ -57,8 +57,8 @@ jobs:
 
       - name: Apply Schema & Verify Python Syntax
         run: |
-          PGPASSWORD=synctone_pass psql -h localhost -U synctone_user -d synctone -f migrations/0001_initial_schema.sql
-          python3 -m py_compile novel-audio-synthesizer/kokoro-tts-backend/app/worker.py novel-audio-synthesizer/kokoro-tts-backend/app/db/models.py novel-audio-synthesizer/kokoro-tts-backend/app/db/session.py
+          PGPASSWORD=synctone_pass psql -h localhost -U synctone_user -d synctone -f db/migrations/0001_initial_schema.sql
+          python3 -m py_compile worker/app/worker.py worker/app/db/models.py worker/app/db/session.py
           pip install --break-system-packages alembic "sqlalchemy[asyncio]" greenlet asyncpg "psycopg[binary]" psycopg2-binary python-dotenv || pip install alembic "sqlalchemy[asyncio]" greenlet asyncpg "psycopg[binary]" psycopg2-binary python-dotenv
 
       - name: Setup Node.js 20
@@ -66,29 +66,29 @@ jobs:
         with:
           node-version: 20
           cache: 'npm'
-          cache-dependency-path: novel-audio-synthesizer/backend/package-lock.json
+          cache-dependency-path: server/package-lock.json
 
       - name: Install Backend Dependencies
-        working-directory: novel-audio-synthesizer/backend
+        working-directory: server
         run: npm install
 
       - name: Validate & Generate Prisma
-        working-directory: novel-audio-synthesizer/backend
+        working-directory: server
         run: npm run prisma:validate && npm run prisma:generate
 
       - name: Syntax Check Backend JS Files
-        working-directory: novel-audio-synthesizer/backend
+        working-directory: server
         run: node -e "require('./src/app'); console.log('Backend app loaded OK')"
 
       - name: Run Sprint 1 & Data Engineering Integrity Tests
-        working-directory: novel-audio-synthesizer/backend
+        working-directory: server
         run: |
           npm test
           npm run test:de
 
       - name: Verify Idempotent Demo Seeding
-        working-directory: novel-audio-synthesizer/backend
-        run: node src/scripts/seedDemos.js
+        working-directory: server
+        run: node scripts/seedDemos.js
 
   frontend-test:
     name: Frontend Tests & Production Build
@@ -103,16 +103,16 @@ jobs:
         with:
           node-version: 20
           cache: 'npm'
-          cache-dependency-path: novel-audio-synthesizer/frontend/package-lock.json
+          cache-dependency-path: client/package-lock.json
 
       - name: Install Frontend Dependencies
-        working-directory: novel-audio-synthesizer/frontend
+        working-directory: client
         run: npm install
 
       - name: Run Frontend Tests (Vitest)
-        working-directory: novel-audio-synthesizer/frontend
+        working-directory: client
         run: npm test
 
       - name: Build Frontend (Vite Production Build)
-        working-directory: novel-audio-synthesizer/frontend
+        working-directory: client
         run: npm run build
