@@ -36,7 +36,13 @@ export default function AddNovelModal({
   const { user, isAuthenticated, isWriterOrAdmin, login, register } = useAuth();
   const [title, setTitle] = useState('');
   const [synopsis, setSynopsis] = useState('');
-  const [channel, setChannel] = useState('verified');
+  const [channel, setChannel] = useState(() => (user?.role === 'admin' ? 'verified' : 'community'));
+
+  useEffect(() => {
+    if (user?.role && user.role !== 'admin' && channel === 'verified') {
+      setChannel('community');
+    }
+  }, [user?.role, channel]);
   const [globalTone, setGlobalTone] = useState('Fantasy / British Dramatic');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoggingIn, setIsLoggingIn] = useState(false);

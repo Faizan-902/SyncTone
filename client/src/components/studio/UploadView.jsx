@@ -431,11 +431,6 @@ export default function UploadView({
       return;
     }
 
-    if (user?.role === 'reader') {
-      setSubmitError("Your account has role 'reader'. Only writers and admins can publish manuscripts.");
-      return;
-    }
-
     setIsSubmitting(true);
     setSubmitError(null);
     setSubmitSuccess(null);

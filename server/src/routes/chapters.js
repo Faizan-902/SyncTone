@@ -964,7 +964,7 @@ async function ingestChapter({ novelId, title, text, chapterNumber, requestedBy,
  * 1. POST /api/novels/:id/chapters
  * Official Polyglot Chapter Ingestion route (saves text to Mongo, enqueues job in Postgres).
  */
-router.post('/novels/:id/chapters', authenticateUser, requireRole('writer', 'admin'), async (req, res) => {
+router.post('/novels/:id/chapters', authenticateUser, async (req, res) => {
   try {
     const novelId = req.params.id;
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
@@ -1028,7 +1028,7 @@ router.post('/novels/:id/chapters', authenticateUser, requireRole('writer', 'adm
  * 2. POST /api/upload
  * Backwards-compatible upload route: ingests into specified novel or user's default novel.
  */
-router.post('/upload', authenticateUser, requireRole('writer', 'admin'), async (req, res) => {
+router.post('/upload', authenticateUser, async (req, res) => {
   try {
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
     const { text, title = 'Untitled Chapter', novel_id } = body;
@@ -1121,7 +1121,7 @@ const synthesisInFlight = new Map();
  * 4. POST /api/parse/:chapter_id
  * Reads chapter text from MongoDB, runs parsing & attribution, updates MongoDB & PostgreSQL.
  */
-router.post('/parse/:chapter_id', authenticateUser, requireRole('writer', 'admin'), async (req, res) => {
+router.post('/parse/:chapter_id', authenticateUser, async (req, res) => {
   const { chapter_id } = req.params;
 
   if (!chapter_id || !UUID_REGEX.test(chapter_id)) {
@@ -1525,7 +1525,7 @@ async function ensureQueuedChapterSynthesisJob(chapterId, requestedBy, lockTimeo
   }
 }
 
-router.post('/synthesize/:chapter_id', authenticateUser, requireRole('writer', 'admin'), async (req, res) => {
+router.post('/synthesize/:chapter_id', authenticateUser, async (req, res) => {
   const { chapter_id } = req.params;
 
   if (!chapter_id || !UUID_REGEX.test(chapter_id)) {

@@ -769,9 +769,7 @@ export default function ProfileView({
 
             {authoredNovels.length === 0 ? (
               <p className="text-xs theme-muted py-2">
-                {isWriterOrAdmin
-                  ? 'You have not published any novels yet. Launch Upload Studio to import an EPUB or PDF.'
-                  : 'Reader accounts browse the catalog and save reading progress. Create a Writer account to publish novels.'}
+                You have not published any novels yet. Launch Upload Studio to import an EPUB or PDF.
               </p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

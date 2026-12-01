@@ -955,7 +955,7 @@ export default function NovelCatalog({
                     </span>
                   </div>
 
-                  {isWriterOrAdmin && onOpenAddNovel && (
+                  {isAuthenticated && onOpenAddNovel && (
                     <button
                       onClick={onOpenAddNovel}
                       className="boxed-btn px-3.5 py-1.5 bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] text-[11px] font-mono uppercase font-semibold rounded-full border border-[var(--border-strong)] hover:border-[var(--text-main)] transition-all flex items-center gap-1.5 flex-shrink-0 cursor-pointer shadow-xs hover:scale-105 active:scale-95"
@@ -1020,7 +1020,7 @@ export default function NovelCatalog({
                       Clear Filters
                     </button>
                   )}
-                  {isWriterOrAdmin && onOpenAddNovel && (
+                  {isAuthenticated && onOpenAddNovel && (
                     <button
                       type="button"
                       onClick={onOpenAddNovel}

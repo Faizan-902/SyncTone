@@ -232,18 +232,17 @@ async function runTests() {
   // ---------------------------------------------------------------------------
   console.log('▶ [Task 4] Testing Novel CRUD & Relational Integrity (/api/novels)...');
 
-  // 4.1 Forbidden role check: Reader cannot create novel
-  try {
-    await axios.post(
-      `${BASE_URL}/novels`,
-      { title: 'Reader Forbidden Novel', added_by: readerUser.id },
-      { headers: { Cookie: readerTokenCookie } }
-    );
-    throw new Error('Expected reader to be forbidden from creating novel');
-  } catch (err) {
-    if (err.response?.status !== 403) throw new Error(`Expected 403 Forbidden, got ${err.response?.status}`);
-    console.log('  ✔ Forbidden role rejected with 403 (readers cannot create novels)');
+  // 4.1 Any authenticated user (including reader) can upload/create their own community novel
+  const readerCreateRes = await axios.post(
+    `${BASE_URL}/novels`,
+    { title: 'Reader Community Novel', channel: 'community' },
+    { headers: { Cookie: readerTokenCookie } }
+  );
+  if (readerCreateRes.status !== 201 || !readerCreateRes.data?.novel?.id) {
+    throw new Error(`Expected 201 Created for reader novel upload, got ${readerCreateRes.status}`);
   }
+  await pool.query('DELETE FROM novels WHERE id = $1', [readerCreateRes.data.novel.id]);
+  console.log('  ✔ Authenticated upload verified: reader role created community novel (201)');
 
   // 4.2 Invalid payload: Missing title
   try {

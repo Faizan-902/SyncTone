@@ -61,7 +61,7 @@ function readNovelAcoustics(novelId) {
 }
 
 export default function NovelDetails({ novelId, onBack, onSelectChapter, onOpenUploadChapter, initialTab }) {
-  const { isWriterOrAdmin } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const [data, setData] = useState(null);
   const [activeTab, setActiveTab] = useState(() => {
     try {
@@ -542,7 +542,7 @@ export default function NovelDetails({ novelId, onBack, onSelectChapter, onOpenU
             <span>{inLibrary ? '✓ IN LIBRARY' : '+ ADD TO LIBRARY'}</span>
           </button>
 
-          {isWriterOrAdmin && onOpenUploadChapter && (
+          {isAuthenticated && (user?.role === 'admin' || user?.id === novel?.added_by) && onOpenUploadChapter && (
             <button
               onClick={() => onOpenUploadChapter(novel)}
               onMouseEnter={preloadUploadChapterModal}

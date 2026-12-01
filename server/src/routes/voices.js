@@ -281,7 +281,7 @@ router.get('/voices', (_req, res) => {
 });
 
 // POST /api/voices/assign
-router.post('/voices/assign', authenticateUser, requireRole('writer', 'admin'), async (req, res) => {
+router.post('/voices/assign', authenticateUser, async (req, res) => {
   const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
   const { character_id, new_voice_id: rawNewVoiceId, voice_id: rawVoiceId, chapter_id, novel_id } = body;
   const new_voice_id = rawNewVoiceId || rawVoiceId;
