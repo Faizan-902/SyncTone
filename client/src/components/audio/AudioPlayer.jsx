@@ -476,7 +476,7 @@ export default function AudioPlayer({
       {/* Main 3-zone container */}
       <div className="w-full max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-2.5 lg:gap-4 min-w-0">
         {/* Left: Track Information */}
-        <div className="audio-track-info flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 max-w-[165px] sm:max-w-[170px] lg:max-w-[220px] xl:max-w-[250px]">
+        <div className="audio-track-info flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 max-w-[140px] sm:max-w-[155px] lg:max-w-[200px] xl:max-w-[240px] overflow-hidden">
           {/* 36x36 on mobile, 44x44 on desktop Book Jacket Artwork */}
           <div className="audio-track-art w-9 h-9 sm:w-11 sm:h-11 bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-lg flex items-center justify-center font-mono text-[10px] text-[var(--text-sub)] shrink-0 overflow-hidden shadow-xs">
             {novelObj?.cover_object ? (
@@ -513,13 +513,13 @@ export default function AudioPlayer({
         </div>
 
         {/* Center: Playback Transport Buttons & Scrubber */}
-        <div className="audio-central-cluster hidden sm:flex flex-1 min-w-0 max-w-[270px] md:max-w-[310px] lg:max-w-[380px] xl:max-w-[440px] mx-auto flex-col justify-center gap-1 px-1">
+        <div className="audio-central-cluster hidden sm:flex shrink-0 w-[190px] md:w-[230px] lg:w-[320px] xl:w-[400px] mx-auto flex-col justify-center gap-1 px-1">
           {/* Transport Buttons Row */}
           <div className="audio-control-buttons flex items-center justify-center gap-1 lg:gap-2 flex-nowrap">
             {/* Skip -10s */}
             <button
               onClick={() => handleSkip(-10)}
-              className="boxed-btn px-2 lg:px-3 py-1 text-[10px] lg:text-[11px] font-mono text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer rounded-full active:scale-90 transition-transform whitespace-nowrap shrink-0"
+              className="boxed-btn hidden lg:inline-flex px-2 lg:px-3 py-1 text-[10px] lg:text-[11px] font-mono text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer rounded-full active:scale-90 transition-transform whitespace-nowrap shrink-0"
               title="Skip back 10 seconds (J)"
               aria-label="Skip back 10 seconds"
             >
@@ -577,7 +577,7 @@ export default function AudioPlayer({
             {/* Skip +10s */}
             <button
               onClick={() => handleSkip(10)}
-              className="boxed-btn px-2 lg:px-3 py-1 text-[10px] lg:text-[11px] font-mono text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer rounded-full active:scale-90 transition-transform whitespace-nowrap shrink-0"
+              className="boxed-btn hidden lg:inline-flex px-2 lg:px-3 py-1 text-[10px] lg:text-[11px] font-mono text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer rounded-full active:scale-90 transition-transform whitespace-nowrap shrink-0"
               title="Skip forward 10 seconds (L)"
               aria-label="Skip forward 10 seconds"
             >

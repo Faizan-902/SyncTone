@@ -610,12 +610,12 @@ export default function OpenGLPageReader({
           key={fragKey}
           data-active-segment={isActive ? 'true' : undefined}
           onClick={() => onSegmentClick && onSegmentClick(segId)}
-          className="my-auto py-2 flex items-center justify-center cursor-pointer"
+          className="flex-1 min-h-0 w-full py-1 flex items-center justify-center overflow-hidden cursor-pointer"
         >
           <img
             src={imgUrl}
             alt="Book illustration"
-            className="max-h-[480px] sm:max-h-[540px] w-auto mx-auto rounded-lg shadow-md object-contain"
+            className="max-h-full max-w-full w-auto h-auto mx-auto rounded-lg shadow-md object-contain"
             onError={(e) => handleCoverImageError(e)}
           />
         </div>
@@ -623,11 +623,11 @@ export default function OpenGLPageReader({
     }
 
     const imageElement = imgUrl ? (
-      <div className="my-3 flex justify-center">
+      <div className="my-2 flex justify-center overflow-hidden shrink-0">
         <img
           src={imgUrl}
           alt="Book illustration"
-          className="my-4 mx-auto max-h-72 rounded-xl border border-white/15 shadow-lg object-contain"
+          className="my-2 mx-auto max-h-56 max-w-full w-auto h-auto rounded-xl border border-white/15 shadow-lg object-contain"
           onError={(e) => handleCoverImageError(e)}
         />
       </div>
@@ -911,10 +911,10 @@ export default function OpenGLPageReader({
               </div>
 
               {/* Left Page Content */}
-              <div className="flex-1 min-h-0 py-2 sm:py-3 space-y-3 sm:space-y-4 overflow-hidden">
+              <div className="flex flex-col flex-1 min-h-0 py-2 sm:py-3 gap-2 sm:gap-3 overflow-hidden">
                 {/* On Spread 0, render Chapter Opening Header */}
                 {isSpreadZero && (
-                  <div className="text-center space-y-1.5 mb-3 animate-fade-in">
+                  <div className={`flex-shrink-0 text-center space-y-1 ${leftHasImage ? 'mb-1' : 'mb-2'} animate-fade-in`}>
                     <h1 className="text-sm sm:text-base font-serif font-bold tracking-widest uppercase text-[var(--accent-text)]">
                       {currentNovel?.title || 'Chapter Opening'}
                     </h1>
@@ -984,7 +984,7 @@ export default function OpenGLPageReader({
               </div>
 
               {/* Right Page Content */}
-              <div className="flex-1 min-h-0 py-2 sm:py-3 space-y-3 sm:space-y-4 overflow-hidden">
+              <div className="flex flex-col flex-1 min-h-0 py-2 sm:py-3 gap-2 sm:gap-3 overflow-hidden">
                 {isCoverActiveOnSpreadZero ? (
                   /* Cover Showcase Panel (Matching Screenshot 1) */
                   <div className="h-full flex flex-col items-center justify-center py-2 px-2 text-center animate-fade-in">

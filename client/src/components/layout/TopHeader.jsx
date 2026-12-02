@@ -29,7 +29,7 @@ export default function TopHeader({
     <header className="top-app-header sticky top-0 z-40 bg-[var(--bg-bar)] border-b border-[var(--border-subtle)] h-14 backdrop-blur-md bg-opacity-95">
       <div className="max-w-7xl mx-auto px-2.5 sm:px-5 lg:px-8 h-full flex items-center justify-between gap-2 sm:gap-3">
         {/* Brand & Primary Navigation Links */}
-        <div className="flex items-center gap-2 sm:gap-3.5 lg:gap-5 min-w-0 flex-1">
+        <div className="flex items-center gap-2 sm:gap-3 xl:gap-4 min-w-0 flex-1 overflow-hidden">
           {/* Brand Logo */}
           <button
             onClick={() => onNavigate('catalog')}
@@ -50,11 +50,11 @@ export default function TopHeader({
           </button>
 
           {/* Monospace Editorial Nav Links */}
-          <nav className="hidden sm:flex items-center gap-0.5 md:gap-1 lg:gap-1.5 text-[10px] md:text-[11px] lg:text-xs font-mono tracking-normal lg:tracking-wider min-w-0 flex-1 whitespace-nowrap" aria-label="Main Navigation">
+          <nav className="hidden sm:flex items-center gap-0.5 lg:gap-1 text-[10px] md:text-[10.5px] xl:text-[11px] font-mono tracking-normal xl:tracking-wider min-w-0 flex-1 whitespace-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Main Navigation">
             <button
               onClick={() => onNavigate?.('catalog')}
               aria-current={view === 'catalog' ? 'page' : undefined}
-              className={`transition-all duration-200 px-2 lg:px-3 py-1 rounded-full cursor-pointer uppercase shrink-0 ${
+              className={`transition-all duration-200 px-1.5 xl:px-2.5 py-1 rounded-full cursor-pointer uppercase shrink-0 ${
                 view === 'catalog'
                   ? 'bg-[var(--accent)] text-[var(--on-accent)] font-bold shadow-xs'
                   : 'text-[var(--text-sub)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
@@ -68,7 +68,7 @@ export default function TopHeader({
                 else if (onOpenArchive) onOpenArchive();
               }}
               aria-current={view === 'archive' ? 'page' : undefined}
-              className={`transition-all duration-200 px-2 lg:px-3 py-1 rounded-full cursor-pointer uppercase shrink-0 ${
+              className={`transition-all duration-200 px-1.5 xl:px-2.5 py-1 rounded-full cursor-pointer uppercase shrink-0 ${
                 view === 'archive'
                   ? 'bg-[var(--accent)] text-[var(--on-accent)] font-bold shadow-xs'
                   : 'text-[var(--text-sub)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
@@ -82,7 +82,7 @@ export default function TopHeader({
                 else if (onOpenVoices) onOpenVoices();
               }}
               aria-current={view === 'voices' ? 'page' : undefined}
-              className={`transition-all duration-200 px-2 lg:px-3 py-1 rounded-full cursor-pointer uppercase shrink-0 ${
+              className={`transition-all duration-200 px-1.5 xl:px-2.5 py-1 rounded-full cursor-pointer uppercase shrink-0 ${
                 view === 'voices'
                   ? 'bg-[var(--accent)] text-[var(--on-accent)] font-bold shadow-xs'
                   : 'text-[var(--text-sub)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
@@ -97,7 +97,7 @@ export default function TopHeader({
                 else onNavigate?.('reader');
               }}
               aria-current={view === 'reader' ? 'page' : undefined}
-              className={`transition-all duration-200 px-2 lg:px-3 py-1 rounded-full cursor-pointer uppercase shrink-0 ${
+              className={`transition-all duration-200 px-1.5 xl:px-2.5 py-1 rounded-full cursor-pointer uppercase shrink-0 ${
                 view === 'reader'
                   ? 'bg-[var(--accent)] text-[var(--on-accent)] font-bold shadow-xs'
                   : 'text-[var(--text-sub)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
@@ -108,19 +108,19 @@ export default function TopHeader({
             <button
               onClick={() => onNavigate?.('upload')}
               aria-current={view === 'upload' ? 'page' : undefined}
-              className={`transition-all duration-200 px-2 lg:px-3 py-1 rounded-full cursor-pointer uppercase shrink-0 ${
+              className={`transition-all duration-200 px-1.5 xl:px-2.5 py-1 rounded-full cursor-pointer uppercase shrink-0 ${
                 view === 'upload'
                   ? 'bg-[var(--accent)] text-[var(--on-accent)] font-bold shadow-xs'
                   : 'text-[var(--text-sub)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
               }`}
               title="Upload Studio"
             >
-              + UPLOAD<span className="hidden lg:inline"> STUDIO</span>
+              + UPLOAD<span className="hidden 2xl:inline"> STUDIO</span>
             </button>
             <button
               onClick={() => onNavigate?.('profile')}
               aria-current={view === 'profile' ? 'page' : undefined}
-              className={`transition-all duration-200 px-2 lg:px-3 py-1 rounded-full cursor-pointer uppercase shrink-0 ${
+              className={`transition-all duration-200 px-1.5 xl:px-2.5 py-1 rounded-full cursor-pointer uppercase shrink-0 ${
                 view === 'profile'
                   ? 'bg-[var(--accent)] text-[var(--on-accent)] font-bold shadow-xs'
                   : 'text-[var(--text-sub)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
@@ -163,7 +163,7 @@ export default function TopHeader({
             aria-pressed={theme === 'dark'}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-current" />
-            <span className="hidden xl:inline">THEME: </span>
+            <span className="hidden 2xl:inline">THEME: </span>
             <span className="hidden sm:inline">{theme.toUpperCase()}</span>
           </button>
 
@@ -202,7 +202,7 @@ export default function TopHeader({
               </button>
               <button
                 onClick={logout}
-                className="boxed-btn px-3 py-1 text-[11px] font-mono uppercase text-[var(--text-sub)] hover:text-[var(--text-main)] bg-[var(--bg-card)] border-[var(--border-strong)] hover:border-[var(--text-main)] active:scale-95 cursor-pointer rounded-full transition-all"
+                className="boxed-btn px-2.5 py-1 text-[10px] xl:text-[11px] font-mono uppercase text-[var(--text-sub)] hover:text-[var(--text-main)] bg-[var(--bg-card)] border-[var(--border-strong)] hover:border-[var(--text-main)] active:scale-95 cursor-pointer rounded-full transition-all whitespace-nowrap shrink-0"
                 title="Sign out of SyncTone"
               >
                 Sign out
