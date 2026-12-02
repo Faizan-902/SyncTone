@@ -61,7 +61,7 @@ describe('Permanent Deletion Protection & Absence of Delete Novel UI', () => {
       expect(screen.getByText('LISTEN')).toBeInTheDocument();
       expect(screen.getByText('OPEN READER')).toBeInTheDocument();
       expect(screen.getByText('VOICE STUDIO')).toBeInTheDocument();
-      expect(screen.getByText('+ ADD TO LIBRARY')).toBeInTheDocument();
+      expect(screen.getByText('+ ADD TO ARCHIVE')).toBeInTheDocument();
     });
 
     it('asserts delete novel button is absent even for authenticated writers and administrators', async () => {

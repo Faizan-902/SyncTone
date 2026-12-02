@@ -185,8 +185,41 @@ describe('Milestone 2 — Novel Catalog & Details', () => {
       expect(screen.queryByText('Paused')).not.toBeInTheDocument();
     });
 
-    it('renders distinct Archive Index directory without Library hero billboard or Top 10 carousel in archive mode', async () => {
-      const listSpy = vi.spyOn(api.novels, 'list').mockResolvedValue({ novels: MOCK_NOVELS });
+    it('renders personal Archive filtered to user-added, saved (+ ADD TO ARCHIVE), and listening novels', async () => {
+      const ARCHIVE_MOCKS = [
+        ...MOCK_NOVELS,
+        {
+          id: 'n-uploaded',
+          title: 'My Uploaded Novel',
+          synopsis: 'Created by this user.',
+          channel: 'community',
+          status: 'published',
+          global_tone: 'Mystery',
+          added_by: 'user-owner',
+          author_username: 'my_reader',
+          chapter_count: 2,
+        },
+        {
+          id: 'n-unrelated',
+          title: 'Unrelated Volume',
+          synopsis: 'Not added or listened to.',
+          channel: 'verified',
+          status: 'published',
+          global_tone: 'Drama',
+          author_username: 'someone_else',
+          added_by: 'other-user',
+          chapter_count: 10,
+        },
+      ];
+      vi.spyOn(api.auth, 'me').mockResolvedValue({
+        user: { id: 'user-owner', username: 'my_reader', role: 'reader' },
+      });
+      vi.spyOn(api.playback, 'history').mockResolvedValue({
+        history: [{ novel_id: 'n-2' }],
+      });
+      localStorage.setItem('synctone_archive_n-1', 'true');
+
+      const listSpy = vi.spyOn(api.novels, 'list').mockResolvedValue({ novels: ARCHIVE_MOCKS });
 
       render(
         <AuthProvider>
@@ -194,27 +227,33 @@ describe('Milestone 2 — Novel Catalog & Details', () => {
         </AuthProvider>
       );
 
-      await waitFor(() => {
-        expect(listSpy).toHaveBeenCalledWith(undefined);
-        expect(screen.getByTestId('archive-directory-header')).toBeInTheDocument();
-      });
+      try {
+        await waitFor(() => {
+          expect(listSpy).toHaveBeenCalledWith(undefined);
+          expect(screen.getByTestId('archive-directory-header')).toBeInTheDocument();
+          expect(screen.getByText('3 VOLUMES')).toBeInTheDocument();
+        });
 
-      expect(screen.getByText(/Archive & Repertory Index/i)).toBeInTheDocument();
-      expect(screen.getByText('2 VOLUMES')).toBeInTheDocument();
-      expect(screen.getByText('3 CHAPTERS')).toBeInTheDocument();
-      expect(screen.queryByTestId('featured-novel-billboard')).not.toBeInTheDocument();
-      expect(screen.queryByText(/Top 10 Today in Audiobooks/i)).not.toBeInTheDocument();
+        expect(screen.getByText(/Archive & Repertory Index/i)).toBeInTheDocument();
+        expect(screen.getByText('5 CHAPTERS')).toBeInTheDocument();
+        expect(screen.getAllByText('My Uploaded Novel')[0]).toBeInTheDocument();
+        expect(screen.queryByTestId('featured-novel-billboard')).not.toBeInTheDocument();
+        expect(screen.queryByText(/Top 10 Today in Audiobooks/i)).not.toBeInTheDocument();
+        expect(screen.queryByText('Unrelated Volume')).not.toBeInTheDocument();
 
-      // Default sort in archive mode is alphabetical Title A-Z
-      const sortSelect = screen.getByLabelText('Sort novels');
-      expect(sortSelect.value).toBe('title_asc');
+        // Default sort in archive mode is alphabetical Title A-Z
+        const sortSelect = screen.getByLabelText('Sort novels');
+        expect(sortSelect.value).toBe('title_asc');
 
-      const cardsBefore = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent);
-      expect(cardsBefore[0]).toContain("Harry Potter");
+        const cardsBefore = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent);
+        expect(cardsBefore[0]).toContain("Harry Potter");
 
-      // Re-sorting by Most Chapters reverses order since n-1 has 2 chapters and n-2 has 1
-      fireEvent.change(sortSelect, { target: { value: 'chapters_desc' } });
-      expect(sortSelect.value).toBe('chapters_desc');
+        // Re-sorting by Most Chapters reverses order since n-1 has 2 chapters and n-2 has 1
+        fireEvent.change(sortSelect, { target: { value: 'chapters_desc' } });
+        expect(sortSelect.value).toBe('chapters_desc');
+      } finally {
+        localStorage.removeItem('synctone_archive_n-1');
+      }
     });
   });
 
@@ -248,6 +287,14 @@ describe('Milestone 2 — Novel Catalog & Details', () => {
       fireEvent.click(screen.getByText(/Character Cast/i));
       expect(screen.getByText('Harry Potter')).toBeInTheDocument();
       expect(screen.getByText('en-GB-ThomasNeural')).toBeInTheDocument();
+
+      // Toggle + ADD TO ARCHIVE -> ✓ IN ARCHIVE
+      const archiveBtn = screen.getByRole('button', { name: 'Add to Archive' });
+      expect(archiveBtn).toHaveTextContent('+ ADD TO ARCHIVE');
+      fireEvent.click(archiveBtn);
+      expect(screen.getByRole('button', { name: 'In Archive' })).toHaveTextContent('✓ IN ARCHIVE');
+      expect(localStorage.getItem('synctone_archive_n-1')).toBe('true');
+      localStorage.removeItem('synctone_archive_n-1');
 
       // Back button
       fireEvent.click(screen.getByText(/Back to Library/i));
