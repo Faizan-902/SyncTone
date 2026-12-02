@@ -676,4 +676,35 @@ describe('3-Engine TTS Architecture & UI Components', () => {
       modelsSpy.mockRestore();
     }
   });
+
+  it('exposes Best Voices (best-curated) toggle in AudioPlayer dropdown and SettingsModal', () => {
+    const handleChangeEngine = vi.fn();
+
+    render(
+      <AudioPlayer
+        isPlaying={false}
+        currentTimeMs={0}
+        totalDurationMs={10000}
+        onToggle={vi.fn()}
+        ttsEngine="msedge-tts"
+        onChangeTtsEngine={handleChangeEngine}
+      />
+    );
+
+    const select = screen.getByRole('combobox', { name: /select tts engine/i });
+    const bestOption = screen.getByRole('option', { name: /★ best voices/i });
+    expect(bestOption).toBeInTheDocument();
+    expect(bestOption.value).toBe('best-curated');
+
+    fireEvent.change(select, { target: { value: 'best-curated' } });
+    expect(handleChangeEngine).toHaveBeenCalledWith('best-curated');
+
+    render(
+      <ThemeProvider>
+        <SettingsModal onClose={vi.fn()} modelStatus={{ tts: { edge_available: true } }} />
+      </ThemeProvider>
+    );
+
+    expect(screen.getByText(/★ Best Voices \(Curated HD Cast\)/i)).toBeInTheDocument();
+  });
 });

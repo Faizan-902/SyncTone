@@ -349,10 +349,13 @@ describe('Subagent 3: OpenGL Reader, WTR-Lab Yellow Highlight & Focus Mode', () 
         />
       );
 
-      // Image is rendered
+      // Image is rendered and contained within spread bounds without overflowing footer
       const img = screen.getByAltText('Book illustration');
       expect(img).toBeInTheDocument();
       expect(img).toHaveAttribute('src', '/illustrations/dumbledore_privet_drive.jpg');
+      expect(img.className).toContain('max-h-full');
+      expect(img.className).toContain('max-w-full');
+      expect(img.className).not.toContain('max-h-[480px]');
 
       // Standalone illustration does not display 'Narrator' label above it
       // (The second segment has 'Narrator', but the image segment does not have a separate narrator tag)
