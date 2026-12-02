@@ -3,6 +3,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useTheme } from '@/context/ThemeContext';
 import { api } from '@/services/api';
 import { isWebAuthnSupported } from '@/lib/webauthn';
+import { clearLocalListeningHistory, dispatchArchiveUpdated } from '@/lib/archiveStorage';
 import NovelCover from '@/components/catalog/NovelCover';
 import {
   IconUser,
@@ -242,6 +243,8 @@ export default function ProfileView({
   const handleRemoveHistoryItem = async (novelId) => {
     try {
       await api.playback.removeHistory(novelId);
+      clearLocalListeningHistory(novelId);
+      dispatchArchiveUpdated();
       setHistory((prev) => prev.filter((h) => h.novel_id !== novelId));
     } catch (_) {}
   };

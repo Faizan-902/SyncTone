@@ -10,10 +10,17 @@ import {
   useVoiceAudition,
 } from '@/components/studio/VoicesView';
 import {
+  hasLocalArchiveBookmark,
+  hasLocalListeningRecord,
+  dispatchArchiveUpdated,
+  removeNovelFromArchiveAndHistory,
+} from '@/lib/archiveStorage';
+import {
   IconPlay,
   IconPause,
   IconRefresh,
   IconUpload,
+  IconTrash,
 } from '@/components/layout/icons';
 
 function formatDuration(ms) {
@@ -123,19 +130,10 @@ export default function NovelDetails({ novelId, onBack, onSelectChapter, onOpenU
     toggleAudition,
   } = useVoiceAudition();
 
-  const readArchiveBookmark = (id) => {
-    try {
-      if (typeof window === 'undefined' || !id) return false;
-      return (
-        localStorage.getItem(`synctone_archive_${id}`) === 'true' ||
-        localStorage.getItem(`synctone_library_${id}`) === 'true'
-      );
-    } catch (_) {
-      return false;
-    }
-  };
-
-  const [inArchive, setInArchive] = useState(() => readArchiveBookmark(novelId));
+  const [inArchive, setInArchive] = useState(() => hasLocalArchiveBookmark(novelId));
+  const [hasListeningHistory, setHasListeningHistory] = useState(() =>
+    hasLocalListeningRecord(novelId)
+  );
 
   const coverUploadInputRef = useRef(null);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
@@ -166,24 +164,55 @@ export default function NovelDetails({ novelId, onBack, onSelectChapter, onOpenU
   };
 
   useEffect(() => {
-    setInArchive(readArchiveBookmark(novelId));
-  }, [novelId]);
+    setInArchive(hasLocalArchiveBookmark(novelId));
+    setHasListeningHistory(hasLocalListeningRecord(novelId));
 
-  const handleToggleArchive = () => {
-    setInArchive((prev) => {
-      const next = !prev;
+    if (!novelId || !isAuthenticated || typeof api.playback?.history !== 'function') {
+      return undefined;
+    }
+    let cancelled = false;
+    api.playback
+      .history()
+      .then((res) => {
+        if (cancelled) return;
+        const rows = Array.isArray(res?.history) ? res.history : [];
+        if (rows.some((r) => r?.novel_id === novelId)) {
+          setHasListeningHistory(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [novelId, isAuthenticated]);
+
+  const handleToggleArchive = async () => {
+    const next = !inArchive;
+    setInArchive(next);
+    if (next) {
       try {
-        if (typeof window !== 'undefined') {
-          localStorage.setItem(`synctone_archive_${novelId}`, String(next));
-          if (!next) {
-            localStorage.removeItem(`synctone_library_${novelId}`);
-          } else {
-            localStorage.removeItem(`synctone_library_${novelId}`);
-          }
-          window.dispatchEvent(new Event('synctone_archive_updated'));
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem(`synctone_archive_${novelId}`, 'true');
+          localStorage.removeItem(`synctone_library_${novelId}`);
         }
       } catch (_) {}
-      return next;
+      dispatchArchiveUpdated();
+    } else {
+      setHasListeningHistory(false);
+      await removeNovelFromArchiveAndHistory(novelId, {
+        isAuthenticated,
+        clearBookmark: true,
+        clearHistory: true,
+      });
+    }
+  };
+
+  const handleClearListeningHistory = async () => {
+    setHasListeningHistory(false);
+    await removeNovelFromArchiveAndHistory(novelId, {
+      isAuthenticated,
+      clearBookmark: false,
+      clearHistory: true,
     });
   };
 
@@ -544,11 +573,29 @@ export default function NovelDetails({ novelId, onBack, onSelectChapter, onOpenU
               inArchive ? 'btn-primary' : ''
             }`}
             onClick={handleToggleArchive}
+            title={
+              inArchive
+                ? 'Remove from Archive & Listening History'
+                : 'Add to personal Archive'
+            }
             aria-label={inArchive ? 'In Archive' : 'Add to Archive'}
           >
             <span className="dot" aria-hidden="true" />
             <span>{inArchive ? '✓ IN ARCHIVE' : '+ ADD TO ARCHIVE'}</span>
           </button>
+
+          {hasListeningHistory && (
+            <button
+              type="button"
+              onClick={handleClearListeningHistory}
+              className="btn btn-lg cursor-pointer active:scale-[0.96] hover:scale-[1.03] hover:-translate-y-0.5 transition-all duration-200 rounded-full shadow-xs hover:shadow-md text-[var(--text-sub)] hover:text-[var(--danger)] hover:border-[var(--danger)]/40"
+              title="Clear listening history & remove from Archive"
+              aria-label="Remove from Listening History"
+            >
+              <IconTrash className="w-3.5 h-3.5" />
+              <span>CLEAR HISTORY</span>
+            </button>
+          )}
 
           {isAuthenticated && (user?.role === 'admin' || user?.id === novel?.added_by) && onOpenUploadChapter && (
             <button

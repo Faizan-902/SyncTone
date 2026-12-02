@@ -9,6 +9,12 @@ import FeaturedBook3D from '@/components/three/FeaturedBook3D';
 import Interactive3DCard from '@/components/three/Interactive3DCard';
 import BookShelf3D from '@/components/three/BookShelf3D';
 import {
+  hasLocalArchiveBookmark,
+  hasLocalListeningRecord,
+  readLocalArchiveAndListeningIds,
+  removeNovelFromArchiveAndHistory,
+} from '@/lib/archiveStorage';
+import {
   IconSyncToneLogo,
   IconSearch,
   IconPlay,
@@ -22,6 +28,7 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconSoundwave,
+  IconTrash,
 } from '@/components/layout/icons';
 
 const getCachedNovelsForChannel = (ch) => {
@@ -34,59 +41,6 @@ const getCachedNovelsForChannel = (ch) => {
   } catch (_) {}
   return null;
 };
-
-function hasLocalArchiveBookmark(novelId) {
-  try {
-    if (typeof localStorage === 'undefined' || !novelId) return false;
-    return (
-      localStorage.getItem(`synctone_archive_${novelId}`) === 'true' ||
-      localStorage.getItem(`synctone_library_${novelId}`) === 'true'
-    );
-  } catch (_) {
-    return false;
-  }
-}
-
-function hasLocalListeningRecord(novelId) {
-  try {
-    if (typeof localStorage === 'undefined' || !novelId) return false;
-    return Boolean(localStorage.getItem(`synctone_listening_${novelId}`));
-  } catch (_) {
-    return false;
-  }
-}
-
-function readLocalArchiveAndListeningIds() {
-  const archived = new Set();
-  const listened = new Set();
-  try {
-    if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
-      return { archived, listened };
-    }
-    if (typeof localStorage.key === 'function' && Number.isFinite(localStorage.length)) {
-      for (let i = 0; i < localStorage.length; i += 1) {
-        const k = localStorage.key(i);
-        if (!k) continue;
-        if (k.startsWith('synctone_archive_') && localStorage.getItem(k) === 'true') {
-          archived.add(k.slice('synctone_archive_'.length));
-        } else if (k.startsWith('synctone_library_') && localStorage.getItem(k) === 'true') {
-          archived.add(k.slice('synctone_library_'.length));
-        } else if (k.startsWith('synctone_listening_')) {
-          const nid = k.slice('synctone_listening_'.length);
-          if (nid && localStorage.getItem(k)) {
-            listened.add(nid);
-          }
-        }
-      }
-    }
-    const lastRaw = localStorage.getItem('synctone_last_listening');
-    if (lastRaw) {
-      const parsed = JSON.parse(lastRaw);
-      if (parsed?.novelId) listened.add(parsed.novelId);
-    }
-  } catch (_) {}
-  return { archived, listened };
-}
 
 export default function NovelCatalog({
   mode = 'library', // 'library' | 'archive'
@@ -480,6 +434,34 @@ export default function NovelCatalog({
       }
     } catch (_) {}
     onSelectNovel(novel.id);
+  };
+
+  const handleRemoveFromArchive = async (novel, e) => {
+    if (e) e.stopPropagation();
+    if (!novel?.id) return;
+    setLocalArchiveIds((prev) => {
+      if (!prev.has(novel.id)) return prev;
+      const next = new Set(prev);
+      next.delete(novel.id);
+      return next;
+    });
+    setLocalListeningIds((prev) => {
+      if (!prev.has(novel.id)) return prev;
+      const next = new Set(prev);
+      next.delete(novel.id);
+      return next;
+    });
+    setServerHistoryIds((prev) => {
+      if (!prev.has(novel.id)) return prev;
+      const next = new Set(prev);
+      next.delete(novel.id);
+      return next;
+    });
+    await removeNovelFromArchiveAndHistory(novel.id, {
+      isAuthenticated,
+      clearBookmark: true,
+      clearHistory: true,
+    });
   };
 
   const scrollCarousel = (direction) => {
@@ -1262,6 +1244,22 @@ export default function NovelCatalog({
                         <IconBook className="w-3.5 h-3.5" />
                         <span>Read</span>
                       </button>
+                      {isArchiveMode &&
+                        (localArchiveIds.has(novel.id) ||
+                          hasLocalArchiveBookmark(novel.id) ||
+                          localListeningIds.has(novel.id) ||
+                          hasLocalListeningRecord(novel.id) ||
+                          serverHistoryIds.has(novel.id)) && (
+                          <button
+                            type="button"
+                            onClick={(e) => handleRemoveFromArchive(novel, e)}
+                            className="p-1.5 rounded-full border border-[var(--border-subtle)] text-[var(--text-sub)] hover:text-[var(--danger)] hover:border-[var(--danger)]/40 transition cursor-pointer shrink-0"
+                            title="Remove from Archive & Listening History"
+                            aria-label={`Remove ${novel.title} from archive and history`}
+                          >
+                            <IconTrash className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                     </div>
                   </Interactive3DCard>
                 ))}

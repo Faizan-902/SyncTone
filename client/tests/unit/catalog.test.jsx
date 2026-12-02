@@ -300,6 +300,94 @@ describe('Milestone 2 — Novel Catalog & Details', () => {
       fireEvent.click(screen.getByText(/Back to Library/i));
       expect(handleBack).toHaveBeenCalled();
     });
+
+    it('removes both archive bookmark and listening history when toggling off In Archive or clicking CLEAR HISTORY', async () => {
+      vi.spyOn(api.auth, 'me').mockResolvedValue({
+        user: { id: 'user-owner', username: 'my_reader', role: 'reader' },
+      });
+      vi.spyOn(api.novels, 'get').mockResolvedValue(MOCK_DETAIL);
+      vi.spyOn(api.playback, 'history').mockResolvedValue({ history: [{ novel_id: 'n-1' }] });
+      const removeHistorySpy = vi
+        .spyOn(api.playback, 'removeHistory')
+        .mockResolvedValue({ ok: true, deleted: true });
+
+      localStorage.setItem('synctone_archive_n-1', 'true');
+      localStorage.setItem('synctone_listening_n-1', JSON.stringify({ novelId: 'n-1' }));
+      localStorage.setItem('synctone_last_listening', JSON.stringify({ novelId: 'n-1' }));
+
+      const { unmount } = render(
+        <AuthProvider>
+          <NovelDetails novelId="n-1" onBack={vi.fn()} onSelectChapter={vi.fn()} />
+        </AuthProvider>
+      );
+
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'In Archive' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Remove from Listening History' })).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: 'In Archive' }));
+
+      await waitFor(() => {
+        expect(removeHistorySpy).toHaveBeenCalledWith('n-1');
+      });
+      expect(localStorage.getItem('synctone_archive_n-1')).toBeNull();
+      expect(localStorage.getItem('synctone_listening_n-1')).toBeNull();
+      expect(localStorage.getItem('synctone_last_listening')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Remove from Listening History' })).not.toBeInTheDocument();
+
+      unmount();
+
+      // Re-seed listening history only (without archive bookmark) and test dedicated CLEAR HISTORY button
+      localStorage.setItem('synctone_listening_n-1', JSON.stringify({ novelId: 'n-1' }));
+      removeHistorySpy.mockClear();
+
+      render(
+        <AuthProvider>
+          <NovelDetails novelId="n-1" onBack={vi.fn()} onSelectChapter={vi.fn()} />
+        </AuthProvider>
+      );
+
+      const clearBtn = await screen.findByRole('button', { name: 'Remove from Listening History' });
+      fireEvent.click(clearBtn);
+
+      await waitFor(() => {
+        expect(removeHistorySpy).toHaveBeenCalledWith('n-1');
+      });
+      expect(localStorage.getItem('synctone_listening_n-1')).toBeNull();
+    });
+
+    it('removes a saved or listened novel from Archive and history directly from Archive cards', async () => {
+      vi.spyOn(api.auth, 'me').mockResolvedValue({
+        user: { id: 'user-owner', username: 'my_reader', role: 'reader' },
+      });
+      vi.spyOn(api.novels, 'list').mockResolvedValue({ novels: [MOCK_NOVELS[0]] });
+      vi.spyOn(api.playback, 'history').mockResolvedValue({ history: [{ novel_id: 'n-1' }] });
+      const removeHistorySpy = vi
+        .spyOn(api.playback, 'removeHistory')
+        .mockResolvedValue({ ok: true, deleted: true });
+
+      localStorage.setItem('synctone_archive_n-1', 'true');
+      localStorage.setItem('synctone_listening_n-1', JSON.stringify({ novelId: 'n-1' }));
+
+      render(
+        <AuthProvider>
+          <NovelCatalog mode="archive" initialChannel="all" onSelectNovel={vi.fn()} />
+        </AuthProvider>
+      );
+
+      const removeBtn = await screen.findByRole('button', {
+        name: "Remove Harry Potter and the Philosopher's Stone from archive and history",
+      });
+      fireEvent.click(removeBtn);
+
+      await waitFor(() => {
+        expect(removeHistorySpy).toHaveBeenCalledWith('n-1');
+        expect(screen.getByText(/Your archive is empty/i)).toBeInTheDocument();
+      });
+      expect(localStorage.getItem('synctone_archive_n-1')).toBeNull();
+      expect(localStorage.getItem('synctone_listening_n-1')).toBeNull();
+    });
   });
 
   it('clears cached sessionStorage novel lists and forces fresh fetch after api.novels.create', async () => {
