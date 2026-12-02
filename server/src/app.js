@@ -31,7 +31,23 @@ function isAllowedCorsOrigin(origin) {
 
 function createApp() {
   const app = express();
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
+
+  // Security response headers
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
 
   // Middleware
   app.use(
@@ -60,8 +76,19 @@ function createApp() {
       ],
     })
   );
-  app.use(express.json({ limit: '250mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '250mb' }));
+  const largeJsonParser = express.json({ limit: '75mb' });
+  app.post(
+    [
+      '/api/novels',
+      '/api/novels/parse-file',
+      '/api/novels/upload-asset',
+      '/api/novels/:id/chapters',
+      '/api/upload',
+    ],
+    largeJsonParser
+  );
+  app.use(express.json({ limit: '2mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '2mb' }));
   app.use(cookieParser());
 
   // Static audio & cover file serving (supports both /static/covers and /covers)
@@ -147,8 +174,14 @@ function createApp() {
       return res.status(400).json({ error: 'Malformed JSON request body.' });
     }
     console.error('[API Error]:', err);
-    return res.status(err.status || 500).json({
-      error: err.message || 'Internal server error',
+    const statusCode = err.status || err.statusCode || 500;
+    const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+    const message =
+      statusCode >= 500 && isProd
+        ? 'Internal server error'
+        : (err.message || 'Internal server error');
+    return res.status(statusCode).json({
+      error: message,
     });
   });
 
