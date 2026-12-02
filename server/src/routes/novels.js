@@ -21,8 +21,29 @@ const router = Router();
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALLOWED_CHANNELS = ['verified', 'community'];
+const ALLOWED_BOOK_EXTS = new Set([
+  '.epub', '.pdf', '.txt', '.md', '.fb2', '.mobi', '.azw', '.azw3', '.cbz', '.docx', '.html', '.htm', '.rtf',
+]);
 const NOVELS_CACHE_TTL_MS = 10000;
 const novelsListCache = new Map();
+
+function isValidCoverObjectUrl(value) {
+  if (value === null || value === undefined || value === '') return true;
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  if (trimmed.length > 255) return false;
+  if (/[\u0000-\u001F\u007F]/.test(trimmed)) return false;
+  if (trimmed.startsWith('/')) {
+    return !trimmed.startsWith('//');
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch (_) {
+    return false;
+  }
+}
 
 function invalidateNovelsCache() {
   novelsListCache.clear();
@@ -32,7 +53,8 @@ function invalidateNovelsCache() {
 const uploadStorage = multer.diskStorage({
   destination: (_req, _file, cb) => cb(null, os.tmpdir()),
   filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname || '') || '.epub';
+    const rawExt = path.extname(file.originalname || '').toLowerCase();
+    const ext = /^\.[a-z0-9]{1,8}$/.test(rawExt) ? rawExt : '.bin';
     const unique = `${Date.now()}_${Math.random().toString(36).slice(2, 9)}${ext}`;
     cb(null, `book_upload_${unique}`);
   },
@@ -118,8 +140,14 @@ router.post('/novels/parse-file', uploadParseLimiter, upload.single('file'), asy
     let originalName = 'book.epub';
     if (req.file) {
       tmpPath = req.file.path;
-      originalName = req.file.originalname || 'book.epub';
+      originalName = path.basename(req.file.originalname || 'book.epub');
       shouldUnlink = true;
+      const uploadedExt = path.extname(originalName).toLowerCase();
+      if (uploadedExt && !ALLOWED_BOOK_EXTS.has(uploadedExt)) {
+        return res.status(400).json({
+          error: `Unsupported book file extension (${uploadedExt}). Allowed: ${Array.from(ALLOWED_BOOK_EXTS).join(', ')}`,
+        });
+      }
     } else if (req.body && req.body.file_base64 !== undefined) {
       if (typeof req.body.file_base64 !== 'string' || !req.body.file_base64.trim()) {
         return res.status(400).json({ error: 'file_base64 must be a non-empty base64 string.' });
@@ -128,6 +156,11 @@ router.post('/novels/parse-file', uploadParseLimiter, upload.single('file'), asy
         ? path.basename(req.body.file_name.trim())
         : 'book.txt';
       const ext = path.extname(safeReqName).toLowerCase() || '.txt';
+      if (!ALLOWED_BOOK_EXTS.has(ext)) {
+        return res.status(400).json({
+          error: `Unsupported book file extension (${ext}). Allowed: ${Array.from(ALLOWED_BOOK_EXTS).join(', ')}`,
+        });
+      }
       const tmpName = `book_upload_${Date.now()}_${Math.random().toString(36).slice(2, 9)}${ext}`;
       tmpPath = path.join(os.tmpdir(), tmpName);
       const base64Data = req.body.file_base64.includes(',')
@@ -327,8 +360,8 @@ router.post('/novels', uploadParseLimiter, authenticateUser, async (req, res) =>
     if (!title || typeof title !== 'string' || title.trim().length === 0 || title.trim().length > 255) {
       return res.status(400).json({ error: 'Title is required and must be at most 255 characters.' });
     }
-    if (cover_object !== null && cover_object !== undefined && (typeof cover_object !== 'string' || cover_object.length > 255)) {
-      return res.status(400).json({ error: 'cover_object must be a string of at most 255 characters.' });
+    if (!isValidCoverObjectUrl(cover_object)) {
+      return res.status(400).json({ error: 'Invalid cover_object URL: must be a safe relative path or http(s) URL (max 255 characters).' });
     }
     if (global_tone !== null && global_tone !== undefined && (typeof global_tone !== 'string' || global_tone.length > 100)) {
       return res.status(400).json({ error: 'global_tone must be a string of at most 100 characters.' });
@@ -912,8 +945,8 @@ router.patch('/novels/:id', authenticateUser, async (req, res) => {
     let idx = 1;
 
     if (cover_object !== undefined) {
-      if (cover_object !== null && (typeof cover_object !== 'string' || cover_object.length > 255)) {
-        return res.status(400).json({ error: 'cover_object must be a string of at most 255 characters or null.' });
+      if (!isValidCoverObjectUrl(cover_object)) {
+        return res.status(400).json({ error: 'Invalid cover_object URL: must be a safe relative path or http(s) URL (max 255 characters) or null.' });
       }
       fields.push(`cover_object = $${idx++}`);
       values.push(cover_object);

@@ -136,11 +136,24 @@ function saveParserConfig(incoming) {
 }
 
 function isDisallowedSsrfHostname(hostname) {
-  const host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '');
+  let host = String(hostname || '').toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
   if (!host) return true;
+  if (host.startsWith('::ffff:')) {
+    const mapped = host.slice(7);
+    const hexMapped = mapped.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
+    if (hexMapped) {
+      const hi = parseInt(hexMapped[1], 16);
+      const lo = parseInt(hexMapped[2], 16);
+      host = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+    } else {
+      host = mapped;
+    }
+  }
   if (
     host === '0.0.0.0' ||
+    host === '::' ||
     host === 'metadata.google.internal' ||
+    host === 'metadata' ||
     host.endsWith('.internal') ||
     host.startsWith('169.254.') ||
     host === 'fe80::' ||
@@ -152,11 +165,13 @@ function isDisallowedSsrfHostname(hostname) {
   if (isProd) {
     if (
       host === 'localhost' ||
+      host.endsWith('.localhost') ||
       host === '::1' ||
       /^127\./.test(host) ||
       /^10\./.test(host) ||
       /^192\.168\./.test(host) ||
       /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+      /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host) ||
       /^fc00:|^fd/i.test(host)
     ) {
       return true;
@@ -169,6 +184,7 @@ function validateHttpUrl(value) {
   try {
     const parsed = new URL(String(value || ''));
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    if (parsed.username || parsed.password) return false;
     if (isDisallowedSsrfHostname(parsed.hostname)) return false;
     return true;
   } catch (_) {
