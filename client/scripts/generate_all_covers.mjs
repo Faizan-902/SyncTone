@@ -615,11 +615,350 @@ const COVERS = [
         <circle cx="0" cy="15" r="6" fill="#EF476F" filter="drop-shadow(0 0 8px #EF476F)" />
       </g>
     `
+  },
+  {
+    filename: 'a-tale-of-two-cities-cover.webp',
+    title: "A Tale of Two Cities",
+    author: "Charles Dickens",
+    subtitle: "1859 // LONDON & PARIS",
+    palette: {
+      bg: '#111014',
+      accent: '#C99746',
+      secondary: '#7A1C1C',
+      text: '#F5EFE6',
+      glow: 'rgba(201, 151, 70, 0.4)',
+    },
+    art: `
+      <defs>
+        <radialGradient id="revolutionGlow" cx="50%" cy="42%" r="60%">
+          <stop offset="0%" stop-color="#8B1E1E" stop-opacity="0.65" />
+          <stop offset="55%" stop-color="#2B1418" stop-opacity="0.85" />
+          <stop offset="100%" stop-color="#0D0C10" />
+        </radialGradient>
+      </defs>
+      <rect width="600" height="900" fill="url(#revolutionGlow)" />
+      <!-- Split Skyline: St. Paul's Dome (Left) & Notre-Dame Towers (Right) -->
+      <g fill="#0A090C" opacity="0.92">
+        <path d="M0,620 L40,620 L40,520 L95,520 Q135,440 175,520 L230,520 L230,620 L280,620 L280,900 L0,900 Z" />
+        <rect x="132" y="455" width="6" height="30" fill="#C99746" opacity="0.6" />
+        <path d="M320,620 L355,620 L355,470 L395,470 L395,535 L430,535 L430,470 L470,470 L470,620 L600,620 L600,900 L320,900 Z" />
+      </g>
+      <!-- River Thames / Seine Golden Reflections -->
+      <line x1="298" y1="310" x2="298" y2="850" stroke="#C99746" stroke-width="1.5" stroke-dasharray="6,6" opacity="0.55" />
+      <circle cx="135" cy="400" r="36" fill="none" stroke="#C99746" stroke-width="1.5" opacity="0.5" />
+      <circle cx="412" cy="400" r="36" fill="none" stroke="#C99746" stroke-width="1.5" opacity="0.5" />
+      <path d="M90,710 Q300,670 510,710" fill="none" stroke="#C99746" stroke-width="2" opacity="0.5" />
+    `
+  },
+  {
+    filename: 'great-expectations-cover.webp',
+    title: "Great Expectations",
+    author: "Charles Dickens",
+    subtitle: "1861 // SATIS HOUSE",
+    palette: {
+      bg: '#121318',
+      accent: '#D4B475',
+      secondary: '#2B303A',
+      text: '#F2EFE9',
+      glow: 'rgba(212, 180, 117, 0.35)',
+    },
+    art: `
+      <defs>
+        <radialGradient id="marshMist" cx="50%" cy="46%" r="60%">
+          <stop offset="0%" stop-color="#3E4451" stop-opacity="0.7" />
+          <stop offset="60%" stop-color="#1B1E26" />
+          <stop offset="100%" stop-color="#0B0C10" />
+        </radialGradient>
+      </defs>
+      <rect width="600" height="900" fill="url(#marshMist)" />
+      <!-- Gothic Manor Iron Gate Silhouette -->
+      <g stroke="#0A0B0E" stroke-width="5" fill="none">
+        <path d="M120,660 L120,380 Q300,310 480,380 L480,660" />
+        <line x1="180" y1="356" x2="180" y2="660" />
+        <line x1="240" y1="340" x2="240" y2="660" />
+        <line x1="300" y1="335" x2="300" y2="660" />
+        <line x1="360" y1="340" x2="360" y2="660" />
+        <line x1="420" y1="356" x2="420" y2="660" />
+      </g>
+      <!-- Stopped Candlelit Clock at Twenty to Nine -->
+      <circle cx="300" cy="495" r="78" fill="#14161D" stroke="#D4B475" stroke-width="2.5" filter="drop-shadow(0 0 18px rgba(212,180,117,0.35))" />
+      <circle cx="300" cy="495" r="66" fill="none" stroke="#D4B475" stroke-width="1" stroke-dasharray="3,8" opacity="0.6" />
+      <line x1="300" y1="495" x2="262" y2="472" stroke="#D4B475" stroke-width="3.5" stroke-linecap="round" />
+      <line x1="300" y1="495" x2="300" y2="548" stroke="#D4B475" stroke-width="2.5" stroke-linecap="round" />
+      <path d="M0,660 Q300,625 600,660 L600,900 L0,900 Z" fill="#08090C" />
+    `
+  },
+  {
+    filename: 'jekyll-and-hyde-cover.webp',
+    title: "Strange Case of Dr Jekyll and Mr Hyde",
+    author: "Robert Louis Stevenson",
+    subtitle: "1886 // SOHO NOCTURNE",
+    palette: {
+      bg: '#0C1211',
+      accent: '#4BE3AC',
+      secondary: '#1C2E2B',
+      text: '#EEF5F2',
+      glow: 'rgba(75, 227, 172, 0.42)',
+    },
+    art: `
+      <defs>
+        <radialGradient id="elixirGlow" cx="50%" cy="54%" r="48%">
+          <stop offset="0%" stop-color="#4BE3AC" stop-opacity="0.55" />
+          <stop offset="45%" stop-color="#143D33" stop-opacity="0.7" />
+          <stop offset="100%" stop-color="#070B0A" />
+        </radialGradient>
+      </defs>
+      <rect width="600" height="900" fill="url(#elixirGlow)" />
+      <!-- Split Shadow Profile & Victorian Apothecary Vial -->
+      <path d="M300,260 L300,760" stroke="rgba(255,255,255,0.12)" stroke-width="1.5" stroke-dasharray="5,5" />
+      <g transform="translate(300, 520)" filter="drop-shadow(0 0 22px rgba(75,227,172,0.55))">
+        <rect x="-20" y="-120" width="40" height="36" rx="4" fill="none" stroke="#B6F7DF" stroke-width="2.5" />
+        <path d="M-18,-84 L-72,18 Q-84,48 -62,74 L62,74 Q84,48 72,18 L18,-84 Z" fill="rgba(16, 48, 40, 0.85)" stroke="#4BE3AC" stroke-width="3" />
+        <path d="M-58,28 Q0,8 58,28 L54,64 L-54,64 Z" fill="#4BE3AC" opacity="0.78" />
+        <circle cx="-18" cy="42" r="5" fill="#E8FFF6" />
+        <circle cx="14" cy="30" r="3.5" fill="#E8FFF6" />
+      </g>
+    `
+  },
+  {
+    filename: 'the-call-of-the-wild-cover.webp',
+    title: "The Call of the Wild",
+    author: "Jack London",
+    subtitle: "1903 // YUKON TERRITORY",
+    palette: {
+      bg: '#08131E',
+      accent: '#7EE8FA',
+      secondary: '#1B3A4B',
+      text: '#F0F7FA',
+      glow: 'rgba(126, 232, 250, 0.45)',
+    },
+    art: `
+      <defs>
+        <linearGradient id="auroraSky" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#0A1E2E" />
+          <stop offset="45%" stop-color="#124E5B" stop-opacity="0.6" />
+          <stop offset="100%" stop-color="#050B12" />
+        </linearGradient>
+      </defs>
+      <rect width="600" height="900" fill="url(#auroraSky)" />
+      <!-- Aurora Borealis Ribbons -->
+      <path d="M0,330 Q180,240 340,320 T600,260" fill="none" stroke="#7EE8FA" stroke-width="8" opacity="0.35" filter="drop-shadow(0 0 18px #7EE8FA)" />
+      <path d="M0,370 Q210,280 390,360 T600,310" fill="none" stroke="#5EFCE8" stroke-width="4" opacity="0.3" />
+      <!-- Full Arctic Moon -->
+      <circle cx="300" cy="435" r="88" fill="#E6F8FC" opacity="0.92" filter="drop-shadow(0 0 32px rgba(126,232,250,0.65))" />
+      <!-- Snow Mountains & Howling Wolf Silhouette -->
+      <polygon points="0,680 140,510 290,650 440,490 600,670 600,900 0,900" fill="#0B1926" />
+      <path d="M250,655 L268,600 L282,562 L272,535 L286,545 L298,520 L306,548 L322,580 L338,610 L352,658 Z" fill="#05090E" />
+    `
+  },
+  {
+    filename: 'the-metamorphosis-cover.webp',
+    title: "The Metamorphosis",
+    author: "Franz Kafka",
+    subtitle: "1915 // PRAGUE EDITION",
+    palette: {
+      bg: '#161210',
+      accent: '#C76D45',
+      secondary: '#3A2820',
+      text: '#F3ECE6',
+      glow: 'rgba(199, 109, 69, 0.42)',
+    },
+    art: `
+      <defs>
+        <radialGradient id="pragueShade" cx="50%" cy="48%" r="58%">
+          <stop offset="0%" stop-color="#3E2A22" />
+          <stop offset="60%" stop-color="#1E1613" />
+          <stop offset="100%" stop-color="#0B0908" />
+        </radialGradient>
+      </defs>
+      <rect width="600" height="900" fill="url(#pragueShade)" />
+      <!-- Architectural Doorframe & Geometric Beetle Carapace Motif -->
+      <rect x="175" y="290" width="250" height="390" fill="#0E0B0A" stroke="#C76D45" stroke-width="2" opacity="0.85" />
+      <g transform="translate(300, 495)" stroke="#C76D45" stroke-width="2.5" fill="#1C1411">
+        <ellipse cx="0" cy="10" rx="54" ry="86" filter="drop-shadow(0 0 18px rgba(199,109,69,0.35))" />
+        <line x1="0" y1="-45" x2="0" y2="94" />
+        <path d="M-48,-24 L-95,-45 M-54,10 L-102,10 M-48,44 L-95,68" stroke-linecap="round" />
+        <path d="M48,-24 L95,-45 M54,10 L102,10 M48,44 L95,68" stroke-linecap="round" />
+        <ellipse cx="0" cy="-65" rx="28" ry="20" fill="#C76D45" opacity="0.7" />
+      </g>
+    `
+  },
+  {
+    filename: 'the-odyssey-cover.webp',
+    title: "The Odyssey",
+    author: "Homer",
+    subtitle: "ANCIENT GREECE // EPIC",
+    palette: {
+      bg: '#0A1628',
+      accent: '#E9B949',
+      secondary: '#1D3557',
+      text: '#F7F3E9',
+      glow: 'rgba(233, 185, 73, 0.45)',
+    },
+    art: `
+      <defs>
+        <radialGradient id="aegeanSun" cx="50%" cy="42%" r="55%">
+          <stop offset="0%" stop-color="#E9B949" stop-opacity="0.45" />
+          <stop offset="55%" stop-color="#142B47" />
+          <stop offset="100%" stop-color="#070F1C" />
+        </radialGradient>
+      </defs>
+      <rect width="600" height="900" fill="url(#aegeanSun)" />
+      <!-- Golden Sun Disc & Aegean Galley -->
+      <circle cx="300" cy="410" r="108" fill="none" stroke="#E9B949" stroke-width="2" opacity="0.55" />
+      <circle cx="300" cy="410" r="82" fill="#E9B949" opacity="0.22" />
+      <g transform="translate(300, 500)" fill="#E9B949">
+        <path d="M-110,10 Q0,55 110,10 L90,32 Q0,66 -90,32 Z" />
+        <rect x="-3" y="-120" width="6" height="135" />
+        <path d="M3,-110 Q75,-60 3,-10 Z" fill="#F7F3E9" opacity="0.88" />
+      </g>
+      <!-- Stylized Greek Ocean Waves -->
+      <path d="M0,590 Q75,550 150,590 T300,590 T450,590 T600,590 L600,900 L0,900 Z" fill="#06101E" stroke="#E9B949" stroke-width="2" opacity="0.85" />
+      <path d="M0,640 Q75,605 150,640 T300,640 T450,640 T600,640" fill="none" stroke="#E9B949" stroke-width="1.5" opacity="0.45" />
+    `
+  },
+  {
+    filename: 'the-time-machine-cover.webp',
+    title: "The Time Machine",
+    author: "H.G. Wells",
+    subtitle: "1895 // FOURTH DIMENSION",
+    palette: {
+      bg: '#0E0D16',
+      accent: '#E6A756',
+      secondary: '#2B2440',
+      text: '#F5EFE6',
+      glow: 'rgba(230, 167, 86, 0.45)',
+    },
+    art: `
+      <defs>
+        <radialGradient id="chronoVortex" cx="50%" cy="50%" r="55%">
+          <stop offset="0%" stop-color="#E6A756" stop-opacity="0.48" />
+          <stop offset="45%" stop-color="#271F42" stop-opacity="0.8" />
+          <stop offset="100%" stop-color="#09080E" />
+        </radialGradient>
+      </defs>
+      <rect width="600" height="900" fill="url(#chronoVortex)" />
+      <!-- Concentric Brass Astrolabe & Clockwork Rings -->
+      <g transform="translate(300, 490)" fill="none" stroke="#E6A756">
+        <circle r="165" stroke-width="1.5" stroke-dasharray="10,6" opacity="0.65" />
+        <circle r="130" stroke-width="3" opacity="0.85" />
+        <circle r="92" stroke-width="1.5" stroke-dasharray="4,4" opacity="0.7" />
+        <circle r="48" stroke-width="2" fill="rgba(230,167,86,0.16)" />
+        <line x1="-185" y1="0" x2="185" y2="0" stroke-width="1" opacity="0.5" />
+        <line x1="0" y1="-185" x2="0" y2="185" stroke-width="1" opacity="0.5" />
+        <polygon points="0,-115 12,-20 -12,-20" fill="#E6A756" opacity="0.85" />
+        <polygon points="0,115 12,20 -12,20" fill="#E6A756" opacity="0.55" />
+      </g>
+    `
+  },
+  {
+    filename: 'the-war-of-the-worlds-cover.webp',
+    title: "The War of the Worlds",
+    author: "H.G. Wells",
+    subtitle: "1898 // MARS INVASION",
+    palette: {
+      bg: '#13090C',
+      accent: '#FF5A36',
+      secondary: '#4A151B',
+      text: '#F7EFEF',
+      glow: 'rgba(255, 90, 54, 0.5)',
+    },
+    art: `
+      <defs>
+        <radialGradient id="marsHeat" cx="50%" cy="35%" r="60%">
+          <stop offset="0%" stop-color="#D63E22" stop-opacity="0.7" />
+          <stop offset="50%" stop-color="#381016" />
+          <stop offset="100%" stop-color="#090406" />
+        </radialGradient>
+      </defs>
+      <rect width="600" height="900" fill="url(#marsHeat)" />
+      <!-- Red Planet & Martian Fighting-Machine Tripod -->
+      <circle cx="445" cy="295" r="46" fill="#FF5A36" opacity="0.82" filter="drop-shadow(0 0 22px #FF5A36)" />
+      <!-- Heat-Ray Beam -->
+      <polygon points="300,405 110,720 185,720" fill="#FF5A36" opacity="0.28" filter="drop-shadow(0 0 18px #FF5A36)" />
+      <!-- Tripod Silhouette -->
+      <g stroke="#080405" stroke-width="9" stroke-linecap="round" fill="none">
+        <path d="M300,405 L185,680 M300,405 L300,695 M300,405 L415,680" />
+      </g>
+      <ellipse cx="300" cy="395" rx="46" ry="26" fill="#170B0E" stroke="#FF5A36" stroke-width="2.5" />
+      <circle cx="290" cy="395" r="7" fill="#FF5A36" filter="drop-shadow(0 0 10px #FF5A36)" />
+      <path d="M0,670 L160,640 L300,665 L470,630 L600,665 L600,900 L0,900 Z" fill="#060304" />
+    `
+  },
+  {
+    filename: 'treasure-island-cover.webp',
+    title: "Treasure Island",
+    author: "Robert Louis Stevenson",
+    subtitle: "1883 // HISPANIOLA",
+    palette: {
+      bg: '#0E191A',
+      accent: '#E0AC4F',
+      secondary: '#1F3F3D',
+      text: '#F5EFE2',
+      glow: 'rgba(224, 172, 79, 0.45)',
+    },
+    art: `
+      <defs>
+        <radialGradient id="lagoonGlow" cx="50%" cy="48%" r="58%">
+          <stop offset="0%" stop-color="#224C48" />
+          <stop offset="55%" stop-color="#112726" />
+          <stop offset="100%" stop-color="#070E0E" />
+        </radialGradient>
+      </defs>
+      <rect width="600" height="900" fill="url(#lagoonGlow)" />
+      <!-- Nautical Compass Rose & Skeleton Island X -->
+      <g transform="translate(300, 485)" stroke="#E0AC4F" fill="none">
+        <circle r="145" stroke-width="2" opacity="0.6" />
+        <circle r="115" stroke-width="1" stroke-dasharray="6,6" opacity="0.55" />
+        <polygon points="0,-160 18,-22 0,-40 -18,-22" fill="#E0AC4F" opacity="0.85" />
+        <polygon points="0,160 18,22 0,40 -18,22" fill="#E0AC4F" opacity="0.45" />
+        <polygon points="-160,0 -22,-18 -40,0 -22,18" fill="#E0AC4F" opacity="0.55" />
+        <polygon points="160,0 22,-18 40,0 22,18" fill="#E0AC4F" opacity="0.55" />
+        <path d="M-32,-32 L32,32 M32,-32 L-32,32" stroke="#D94E34" stroke-width="6" stroke-linecap="round" filter="drop-shadow(0 0 10px rgba(217,78,52,0.7))" />
+      </g>
+    `
+  },
+  {
+    filename: 'wuthering-heights-cover.webp',
+    title: "Wuthering Heights",
+    author: "Emily Brontë",
+    subtitle: "1847 // YORKSHIRE MOORS",
+    palette: {
+      bg: '#13111A',
+      accent: '#C4A7E7',
+      secondary: '#2E263D',
+      text: '#F2EDF7',
+      glow: 'rgba(196, 167, 231, 0.38)',
+    },
+    art: `
+      <defs>
+        <radialGradient id="moorStorm" cx="50%" cy="38%" r="60%">
+          <stop offset="0%" stop-color="#3E3254" stop-opacity="0.8" />
+          <stop offset="55%" stop-color="#1D1829" />
+          <stop offset="100%" stop-color="#09070D" />
+        </radialGradient>
+      </defs>
+      <rect width="600" height="900" fill="url(#moorStorm)" />
+      <!-- Storm Moon Behind Sweeping Clouds & Wind-bent Moorland Crag -->
+      <circle cx="300" cy="390" r="76" fill="#E9DFF7" opacity="0.72" filter="drop-shadow(0 0 28px rgba(196,167,231,0.55))" />
+      <path d="M90,415 Q210,385 330,408 T520,395" fill="none" stroke="#181322" stroke-width="18" stroke-linecap="round" opacity="0.8" />
+      <!-- Yorkshire Stone House Silhouette & Wind-twisted Oak -->
+      <path d="M0,655 Q160,575 330,615 T600,590 L600,900 L0,900 Z" fill="#0B0910" />
+      <path d="M350,615 L350,535 L420,495 L490,535 L490,610 Z" fill="#07050A" />
+      <rect x="385" y="545" width="16" height="22" fill="#E9B949" opacity="0.82" filter="drop-shadow(0 0 10px #E9B949)" />
+      <rect x="430" y="545" width="16" height="22" fill="#E9B949" opacity="0.75" />
+      <path d="M165,610 Q180,530 140,475 Q115,445 75,450" fill="none" stroke="#07050A" stroke-width="7" stroke-linecap="round" />
+    `
   }
 ];
 
 async function generateAllCovers() {
-  const browser = await chromium.launch({ headless: true });
+  const onlyMissing = !process.argv.includes('--all');
+  const systemChrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+  const launchOpts = fs.existsSync(systemChrome)
+    ? { headless: true, executablePath: systemChrome }
+    : { headless: true };
+  const browser = await chromium.launch(launchOpts);
   const page = await browser.newPage({ viewport: { width: 600, height: 900 } });
 
   const targetDirs = [
@@ -632,6 +971,11 @@ async function generateAllCovers() {
   });
 
   for (const item of COVERS) {
+    const primaryDest = path.join(targetDirs[1], item.filename);
+    const primaryJpg = primaryDest.replace('.webp', '.jpg');
+    if (onlyMissing && fs.existsSync(primaryDest) && fs.existsSync(primaryJpg)) {
+      continue;
+    }
     console.log(`Generating cover for "${item.title}"...`);
     const html = `
       <!DOCTYPE html>

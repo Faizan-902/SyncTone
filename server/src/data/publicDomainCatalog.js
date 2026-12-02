@@ -453,7 +453,7 @@ const RAW_PUBLIC_DOMAIN_NOVELS = [
     author: 'H.G. Wells',
     year: 1895,
     global_tone: 'Victorian Science Fiction',
-    cover_object: '/static/covers/the-time-machine-cover.svg',
+    cover_object: '/static/covers/the-time-machine-cover.webp',
     synopsis:
       'A London inventor unveils a glittering brass contraption capable of sailing through the Fourth Dimension, carrying him eight hundred millennia into a haunting future.',
     narrator_name: 'Dinner Guest',
@@ -490,7 +490,7 @@ const RAW_PUBLIC_DOMAIN_NOVELS = [
     author: 'H.G. Wells',
     year: 1898,
     global_tone: 'Invasion Science Fiction',
-    cover_object: '/static/covers/the-war-of-the-worlds-cover.svg',
+    cover_object: '/static/covers/the-war-of-the-worlds-cover.webp',
     synopsis:
       'Green flares erupt from Mars and steel cylinders crash into Surrey commons, unleashing towering tripod fighting-machines across Victorian England.',
     narrator_name: 'Woking Chronicler',
@@ -527,7 +527,7 @@ const RAW_PUBLIC_DOMAIN_NOVELS = [
     author: 'Robert Louis Stevenson',
     year: 1886,
     global_tone: 'Victorian Psychological Thriller',
-    cover_object: '/static/covers/jekyll-and-hyde-cover.svg',
+    cover_object: '/static/covers/jekyll-and-hyde-cover.webp',
     synopsis:
       'London lawyer Gabriel Utterson investigates the sinister tie linking respected physician Henry Jekyll to the violent Edward Hyde.',
     narrator_name: 'London Narrator',
@@ -563,7 +563,7 @@ const RAW_PUBLIC_DOMAIN_NOVELS = [
     author: 'Robert Louis Stevenson',
     year: 1883,
     global_tone: 'Maritime Adventure',
-    cover_object: '/static/covers/treasure-island-cover.svg',
+    cover_object: '/static/covers/treasure-island-cover.webp',
     synopsis:
       'Young Jim Hawkins discovers Captain Flint treasure map at the Admiral Benbow Inn and sails aboard the Hispaniola with the cunning one-legged quartermaster Long John Silver.',
     narrator_name: 'Jim Hawkins',
@@ -599,7 +599,7 @@ const RAW_PUBLIC_DOMAIN_NOVELS = [
     author: 'Homer',
     year: 1900,
     global_tone: 'Classical Epic',
-    cover_object: '/static/covers/the-odyssey-cover.svg',
+    cover_object: '/static/covers/the-odyssey-cover.webp',
     synopsis:
       'After the fall of Troy, resourceful King Odysseus braves Cyclops, Sirens, and Poseidon wrath across ten tempestuous years to reclaim Ithaca and Queen Penelope.',
     narrator_name: 'Epic Rhapsode',
@@ -637,7 +637,7 @@ const RAW_PUBLIC_DOMAIN_NOVELS = [
     author: 'Franz Kafka',
     year: 1915,
     global_tone: 'Modernist Absurdist Fiction',
-    cover_object: '/static/covers/the-metamorphosis-cover.svg',
+    cover_object: '/static/covers/the-metamorphosis-cover.webp',
     synopsis:
       'Traveling salesman Gregor Samsa wakes one morning transformed into a gigantic insect, forcing him and his bewildered family to confront isolation inside their Prague apartment.',
     narrator_name: 'Prague Narrator',
@@ -673,7 +673,7 @@ const RAW_PUBLIC_DOMAIN_NOVELS = [
     author: 'Emily Bronte',
     year: 1847,
     global_tone: 'Yorkshire Gothic Drama',
-    cover_object: '/static/covers/wuthering-heights-cover.svg',
+    cover_object: '/static/covers/wuthering-heights-cover.webp',
     synopsis:
       'On the windswept Yorkshire moors, the tempestuous bond between foundling Heathcliff and Catherine Earnshaw echoes through two generations of Thrushcross Grange and Wuthering Heights.',
     narrator_name: 'Nelly Dean',
@@ -709,7 +709,7 @@ const RAW_PUBLIC_DOMAIN_NOVELS = [
     author: 'Charles Dickens',
     year: 1861,
     global_tone: 'Victorian Bildungsroman',
-    cover_object: '/static/covers/great-expectations-cover.svg',
+    cover_object: '/static/covers/great-expectations-cover.webp',
     synopsis:
       'Orphaned Pip meets a desperate convict on the Kent marshes and the eccentric Miss Havisham before an anonymous fortune catapults him into London gentleman society.',
     narrator_name: 'Pip (Adult)',
@@ -747,7 +747,7 @@ const RAW_PUBLIC_DOMAIN_NOVELS = [
     author: 'Charles Dickens',
     year: 1859,
     global_tone: 'Historical Drama',
-    cover_object: '/static/covers/a-tale-of-two-cities-cover.svg',
+    cover_object: '/static/covers/a-tale-of-two-cities-cover.webp',
     synopsis:
       'Set between London and revolutionary Paris, Doctor Alexandre Manette, Lucie Manette, Charles Darnay, and cynical barrister Sydney Carton are swept into the storm of 1789.',
     narrator_name: 'Historical Chronicler',
@@ -785,7 +785,7 @@ const RAW_PUBLIC_DOMAIN_NOVELS = [
     author: 'Jack London',
     year: 1903,
     global_tone: 'Wilderness Adventure',
-    cover_object: '/static/covers/the-call-of-the-wild-cover.svg',
+    cover_object: '/static/covers/the-call-of-the-wild-cover.webp',
     synopsis:
       'Stolen from a sun-drenched California estate during the Klondike Gold Rush, courageous sled dog Buck adapts to frozen Yukon trails and finds fierce loyalty beside John Thornton.',
     narrator_name: 'Yukon Narrator',
