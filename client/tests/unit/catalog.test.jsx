@@ -254,4 +254,36 @@ describe('Milestone 2 — Novel Catalog & Details', () => {
       expect(handleBack).toHaveBeenCalled();
     });
   });
+
+  it('clears cached sessionStorage novel lists and forces fresh fetch after api.novels.create', async () => {
+    sessionStorage.setItem('synctone_cached_novels_all', JSON.stringify(MOCK_NOVELS));
+    sessionStorage.setItem('synctone_cached_novels_community', JSON.stringify([MOCK_NOVELS[1]]));
+
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockResolvedValueOnce({
+        ok: true,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => ({ novel: { id: 'n-3', title: 'Fresh Novel', channel: 'community' } }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => ({ novels: MOCK_NOVELS }),
+      });
+
+    await api.novels.create({ title: 'Fresh Novel', channel: 'community' });
+
+    expect(sessionStorage.getItem('synctone_cached_novels_all')).toBeNull();
+    expect(sessionStorage.getItem('synctone_cached_novels_community')).toBeNull();
+
+    await api.novels.list();
+    expect(fetchSpy).toHaveBeenLastCalledWith(
+      '/api/novels?fresh=1',
+      expect.objectContaining({
+        cache: 'no-store',
+        credentials: 'include',
+      })
+    );
+  });
 });
