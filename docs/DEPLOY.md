@@ -229,7 +229,7 @@ sed -i "s/DOMAIN_NAME=localhost/DOMAIN_NAME=synctone.example.com/g" .env
 
 #### Step 3: Pre-download Neural TTS Model Weights
 ```bash
-bash scripts/download-models.sh novel-audio-synthesizer/kokoro-tts-backend/models_cache
+bash scripts/download-models.sh worker/models_cache
 ```
 
 #### Step 4: Build & Launch Production Stack
@@ -371,7 +371,7 @@ docker exec synctone-prod-mongo mongodump --out /data/db/backup_$(date +%Y%m%d)
 
 #### Shared Audio & Covers Backup:
 ```bash
-tar -czvf "synctone_audio_covers_$(date +%Y%m%d).tar.gz" novel-audio-synthesizer/output/
+tar -czvf "synctone_audio_covers_$(date +%Y%m%d).tar.gz" server/output/ client/public/covers/
 ```
 
 ---
@@ -380,9 +380,9 @@ tar -czvf "synctone_audio_covers_$(date +%Y%m%d).tar.gz" novel-audio-synthesizer
 
 | Component | File Changed / Created | Summary of Fix |
 | :--- | :--- | :--- |
-| **Backend Dockerfile** | `novel-audio-synthesizer/backend/Dockerfile` | Switched from `node:20-alpine` to `node:20-bookworm-slim` (glibc); installed `python3`, `python3-pip`, `python3-venv`, `ffmpeg`, `espeak-ng`, `curl`; installed `pypdf`, `pypdfium2`, `onnxruntime`, `kokoro-onnx`, `soundfile`, `numpy`; configured `/opt/venv` and `ENV PYTHON_BIN`. |
-| **Worker Dockerfile** | `novel-audio-synthesizer/kokoro-tts-backend/Dockerfile` | Added `espeak-ng` phonemizer; pinned `soundfile` and `onnxruntime` in `requirements.txt`. |
-| **Nginx Reverse Proxy** | `novel-audio-synthesizer/frontend/nginx.conf` | Added `client_max_body_size 350M;`; created dedicated `/api/stream/` block with `proxy_buffering off;` and `proxy_force_ranges on;` for scrubbing. |
+| **Backend Dockerfile** | `server/Dockerfile` | Switched from `node:20-alpine` to `node:20-bookworm-slim` (glibc); installed `python3`, `python3-pip`, `python3-venv`, `ffmpeg`, `espeak-ng`, `curl`; installed `pypdf`, `pypdfium2`, `onnxruntime`, `kokoro-onnx`, `soundfile`, `numpy`; configured `/opt/venv` and `ENV PYTHON_BIN`. |
+| **Worker Dockerfile** | `worker/Dockerfile` | Added `espeak-ng` phonemizer; pinned `soundfile` and `onnxruntime` in `requirements.txt`. |
+| **Nginx Reverse Proxy** | `client/nginx.conf` | Added `client_max_body_size 350M;`; created dedicated `/api/stream/` block with `proxy_buffering off;` and `proxy_force_ranges on;` for scrubbing. |
 | **Model Weights Script** | `scripts/download-models.sh` | Idempotent downloader for Kokoro-82M v1.0, voices-v1.0.bin, Paradee-8M-v1.2 int8 ONNX (8.5 MB), voices.json, and backward-compatible symlinks. |
 | **Development Compose** | `docker-compose.yml` | Bound Postgres, Mongo, Swift, and API ports strictly to `127.0.0.1`; added shared persistent `models_cache`, `shared_output`, `covers_data`, and `chapters_data` volumes. |
 | **Production Compose** | `docker-compose.prod.yml` | Full production stack with automated Let's Encrypt HTTPS via Caddy 2.7, model-init container, health checks, and demo seeder. |

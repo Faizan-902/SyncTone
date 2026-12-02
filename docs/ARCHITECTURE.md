@@ -2,7 +2,7 @@
 
 ## 60-Second Overview
 
-SyncTone is a three-tier polyglot audio-novel platform separated cleanly into `client/` (React 18 SPA), `server/` (Node.js/Express API gateway), and `worker/` (Python TTS daemon). Users upload or browse novels in `client/`, which talks exclusively to `server/` over REST and WebSockets using `httpOnly` JWT cookies. When a writer ingests a chapter, `server/` runs an atomic PostgreSQL + MongoDB transaction that serializes chapter numbering with `FOR UPDATE`, persists parsed dialogue segments, and enqueues a `synthesis_jobs` row. The Python `worker/` daemon claims queued jobs safely using `FOR UPDATE SKIP LOCKED`, synthesizes per-character audio via Kokoro-ONNX or Microsoft Edge-TTS, stitches the final MP3, and updates job progress. The reader UI then polls or receives WebSocket updates and streams range-capable audio alongside synchronized segment highlighting.
+SyncTone is a three-tier polyglot audio-novel platform separated cleanly into `client/` (React 18 SPA), `server/` (Node.js/Express API gateway), and `worker/` (Python TTS daemon). Users upload or browse novels in `client/`, which talks exclusively to `server/` over REST and WebSockets using `httpOnly` JWT cookies. When a user ingests a chapter into a novel they own, `server/` runs an atomic PostgreSQL + MongoDB transaction that serializes chapter numbering with `FOR UPDATE`, persists parsed dialogue segments across MongoDB (`chapters`) and the PostgreSQL JSONB mirror (`chapter_documents`), and enqueues a `synthesis_jobs` row. On-demand playback supports a 6-engine stack led by `best-curated` (`★ Best Voices` HD Multilingual cast) and `msedge-tts`, while the Python `worker/` daemon claims batch jobs safely using `FOR UPDATE SKIP LOCKED`, synthesizes per-character audio via Kokoro-ONNX or Microsoft Edge-TTS, stitches the final MP3, and updates job progress. Database views (`v_synthesis_jobs`, `reading_progress`, `v_playback_history`, `v_character_aliases`) enforce `SECURITY INVOKER` permissions. The reader UI streams `206 Partial Content` byte-range audio alongside synchronized segment highlighting.
 
 ---
 
@@ -47,7 +47,7 @@ flowchart LR
 | Client state, hooks & API calls | `client/src/context/`, `client/src/hooks/`, `client/src/services/api.js` |
 | Client pure helpers (EPUB/PDF, sanitizer, WebAuthn) | `client/src/lib/` |
 | Express app, routes & RBAC middleware | `server/src/app.js`, `server/src/routes/`, `server/src/middleware/auth.js` |
-| Ingestion, TTS, attribution & storage engines | `server/src/engine/`, `server/src/services/storageService.js` |
+| Ingestion, TTS, curated voice cast & storage | `server/src/engine/` (`curatedBestVoices.js`, `ttsEngine.js`, `voiceProfiler.js`), `server/src/services/storageService.js` |
 | PostgreSQL, Prisma & MongoDB models | `server/src/db/`, `server/prisma/schema.prisma`, `server/src/models/` |
 | SQL & Alembic 3NF/4NF migrations | `db/migrations/`, `db/supabase/migrations/`, `worker/alembic/versions/` |
 | Python headless TTS worker | `worker/app/worker.py`, `worker/app/engine/`, `worker/app/db/` |
@@ -60,7 +60,7 @@ flowchart LR
 ## End-to-End Request Trace (Chapter Ingestion to Audio Stream)
 
 1. **Upload Trigger:** Writer submits a chapter in `client/src/components/studio/UploadChapterModal.jsx`, calling `api.chapters.ingest()` in `client/src/services/api.js` (`POST /api/novels/:id/chapters`).
-2. **Auth & Ownership Gate:** `server/src/app.js` routes the request through `authenticateUser` & `requireRole('writer', 'admin')` in `server/src/middleware/auth.js` to `server/src/routes/chapters.js`.
+2. **Auth & Ownership Gate:** `server/src/app.js` routes the request through `authenticateUser` in `server/src/middleware/auth.js` and verifies novel ownership (`novel.added_by === req.user.id || role === 'admin'`; `verified` channel creation gated to `writer`/`admin`) in `server/src/routes/chapters.js`.
 3. **Polyglot Transaction:** `ingestChapter()` in `server/src/routes/chapters.js` locks the novel row (`FOR UPDATE`), parses dialogue segments via `server/src/engine/textParser.js` + `attribution.js`, inserts the chapter + queued `synthesis_jobs` row in PostgreSQL (`server/src/db/index.js`), mirrors the script document in MongoDB (`server/src/models/Chapter.js`), and commits (or rolls back both stores on error).
 4. **Async Worker Synthesis:** `worker/app/worker.py` (`HeadlessWorker`) claims the queued job via `FOR UPDATE SKIP LOCKED`, resolves speaker voices, synthesizes segments in `worker/app/engine/tts_engine.py`, stitches the MP3 in `worker/app/engine/audio_stitcher.py`, and marks the job `completed` once disk output is verified.
 5. **Playback & Sync:** `client/src/components/reader/ReaderView.jsx` and `client/src/components/audio/AudioPlayer.jsx` fetch `/api/manifest/:chapter_id` and stream `206 Partial Content` bytes from `GET /api/stream/:chapter_id` (`server/src/routes/chapters.js` + `server/src/services/storageService.js`).

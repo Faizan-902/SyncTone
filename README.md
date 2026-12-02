@@ -2,9 +2,18 @@
 
 SyncTone transforms novels (`.txt`, `.epub`, `.pdf`) into multi-voice, character-attributed audiobooks with synchronized word/segment read-along playback.
 
-- **Platform & Frontend Lead:** Mohd Faizan Khan — transactional novel/chapter ingestion (`POST /api/novels`, `POST /api/novels/:id/chapters`, `POST /api/upload`), PostgreSQL 16 strict 3NF/4NF migrations & integrity triggers, JWT/Passkey/OAuth RBAC authentication, and the React 18 reader/catalog/studio SPA.
-- **Core AI & Synthesis Lead:** Namah Omprakash — NLP dialogue parsing, character detection, voice profiling/casting matrix, and multi-engine TTS orchestration (`msedge-tts`, Kokoro-ONNX, Paradee-8M, OS speech).
+- **Platform & Frontend Lead:** Mohd Faizan Khan — transactional novel/chapter ingestion (`POST /api/novels`, `POST /api/novels/:id/chapters`, `POST /api/upload`), PostgreSQL 16 strict 3NF/4NF migrations & `SECURITY INVOKER` integrity views, JWT/Passkey/Google OAuth ownership authentication, and the React 18 reader/catalog/studio SPA.
+- **Core AI & Synthesis Lead:** Namah Omprakash — NLP dialogue parsing, character detection, voice profiling/casting matrix, curated HD Multilingual neural cast (`★ Best Voices`), and 6-engine TTS orchestration (`best-curated`, `msedge-tts`, Kokoro-ONNX, Paradee-8M, Paradee Mixed, OS speech).
 - **Future Scope (Unimplemented):** Dynamic voice ageing across timeline eras is a conceptual future enhancement only.
+
+---
+
+## Key Features
+
+- **21-Novel Curated Library & Dedicated Archive:** 20 full-length public-domain classics + *Harry Potter and the Philosopher's Stone*, each with high-resolution raster cover artwork, separated cleanly between `+ LIBRARY` (`/`) and `+ ARCHIVE` (`/archive`).
+- **6-Engine Multi-Voice TTS & `★ Best Voices` Toggle:** Hardcoded character-by-character neural voice + prosody casting across 25 verified Edge HD Multilingual & Regional Neural voices (`best-curated`), plus `msedge-tts`, `kokoro-tts` (82M ONNX), `paradee-tts` (8M ONNX), `paradee-mixed`, and `machine-tts`.
+- **Dual-Mode Synchronized Reader:** Normal scroll mode and an interactive 3D OpenGL dual-page book spread reader with intra-segment follow-along highlighting, inline book illustrations, and focus mode.
+- **Auth, Profile & Open Community Upload Studio:** Email/password, WebAuthn Passkeys (Face ID / Touch ID), and Google Sign-In (including Neon Auth bridge), a `/profile` dashboard for listening history and account security, and drag-and-drop `.txt`/`.epub`/`.pdf` ingestion in `/upload`.
 
 ---
 
@@ -74,7 +83,8 @@ See [`.env.example`](.env.example) for the full blank template. Core required va
 | `DATABASE_URL` | `server`, `worker` | PostgreSQL 16 connection string |
 | `MONGO_URI` | `server`, `worker` | MongoDB 7.0 connection string |
 | `JWT_SECRET` | `server` | Cryptographic secret for JWT `httpOnly` session cookies (required in production) |
-| `STORAGE_PROVIDER` | `server` | `swift`, `s3`, `mongodb`, or local disk fallback |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `NEON_AUTH_BASE_URL` | `server` | Optional direct Google OAuth or Neon Auth Google sign-in bridge credentials |
+| `STORAGE_PROVIDER` | `server` | `supabase`, `s3`, `r2`, `b2`, `mongodb` (GridFS), `swift`, or local disk fallback |
 | `AUDIO_OUTPUT_DIR`, `CHAPTERS_DIR` | `server`, `worker` | Shared directories for generated MP3/WAV files and chapter scripts |
 | `VITE_API_BASE_URL` | `client` | Frontend API base path (default `/api`) |
 
