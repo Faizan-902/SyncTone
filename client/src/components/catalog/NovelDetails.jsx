@@ -123,13 +123,19 @@ export default function NovelDetails({ novelId, onBack, onSelectChapter, onOpenU
     toggleAudition,
   } = useVoiceAudition();
 
-  const [inLibrary, setInLibrary] = useState(() => {
+  const readArchiveBookmark = (id) => {
     try {
-      return typeof window !== 'undefined' && localStorage.getItem(`synctone_library_${novelId}`) === 'true';
+      if (typeof window === 'undefined' || !id) return false;
+      return (
+        localStorage.getItem(`synctone_archive_${id}`) === 'true' ||
+        localStorage.getItem(`synctone_library_${id}`) === 'true'
+      );
     } catch (_) {
       return false;
     }
-  });
+  };
+
+  const [inArchive, setInArchive] = useState(() => readArchiveBookmark(novelId));
 
   const coverUploadInputRef = useRef(null);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
@@ -160,19 +166,21 @@ export default function NovelDetails({ novelId, onBack, onSelectChapter, onOpenU
   };
 
   useEffect(() => {
-    try {
-      if (typeof window !== 'undefined') {
-        setInLibrary(localStorage.getItem(`synctone_library_${novelId}`) === 'true');
-      }
-    } catch (_) {}
+    setInArchive(readArchiveBookmark(novelId));
   }, [novelId]);
 
-  const handleToggleLibrary = () => {
-    setInLibrary((prev) => {
+  const handleToggleArchive = () => {
+    setInArchive((prev) => {
       const next = !prev;
       try {
         if (typeof window !== 'undefined') {
-          localStorage.setItem(`synctone_library_${novelId}`, String(next));
+          localStorage.setItem(`synctone_archive_${novelId}`, String(next));
+          if (!next) {
+            localStorage.removeItem(`synctone_library_${novelId}`);
+          } else {
+            localStorage.removeItem(`synctone_library_${novelId}`);
+          }
+          window.dispatchEvent(new Event('synctone_archive_updated'));
         }
       } catch (_) {}
       return next;
@@ -533,13 +541,13 @@ export default function NovelDetails({ novelId, onBack, onSelectChapter, onOpenU
 
           <button
             className={`btn btn-lg cursor-pointer active:scale-[0.96] hover:scale-[1.03] hover:-translate-y-0.5 transition-all duration-200 rounded-full shadow-xs hover:shadow-md ${
-              inLibrary ? 'btn-primary' : ''
+              inArchive ? 'btn-primary' : ''
             }`}
-            onClick={handleToggleLibrary}
-            aria-label={inLibrary ? 'In Library' : 'Add to Library'}
+            onClick={handleToggleArchive}
+            aria-label={inArchive ? 'In Archive' : 'Add to Archive'}
           >
             <span className="dot" aria-hidden="true" />
-            <span>{inLibrary ? '✓ IN LIBRARY' : '+ ADD TO LIBRARY'}</span>
+            <span>{inArchive ? '✓ IN ARCHIVE' : '+ ADD TO ARCHIVE'}</span>
           </button>
 
           {isAuthenticated && (user?.role === 'admin' || user?.id === novel?.added_by) && onOpenUploadChapter && (

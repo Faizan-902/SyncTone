@@ -35,6 +35,59 @@ const getCachedNovelsForChannel = (ch) => {
   return null;
 };
 
+function hasLocalArchiveBookmark(novelId) {
+  try {
+    if (typeof localStorage === 'undefined' || !novelId) return false;
+    return (
+      localStorage.getItem(`synctone_archive_${novelId}`) === 'true' ||
+      localStorage.getItem(`synctone_library_${novelId}`) === 'true'
+    );
+  } catch (_) {
+    return false;
+  }
+}
+
+function hasLocalListeningRecord(novelId) {
+  try {
+    if (typeof localStorage === 'undefined' || !novelId) return false;
+    return Boolean(localStorage.getItem(`synctone_listening_${novelId}`));
+  } catch (_) {
+    return false;
+  }
+}
+
+function readLocalArchiveAndListeningIds() {
+  const archived = new Set();
+  const listened = new Set();
+  try {
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
+      return { archived, listened };
+    }
+    if (typeof localStorage.key === 'function' && Number.isFinite(localStorage.length)) {
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const k = localStorage.key(i);
+        if (!k) continue;
+        if (k.startsWith('synctone_archive_') && localStorage.getItem(k) === 'true') {
+          archived.add(k.slice('synctone_archive_'.length));
+        } else if (k.startsWith('synctone_library_') && localStorage.getItem(k) === 'true') {
+          archived.add(k.slice('synctone_library_'.length));
+        } else if (k.startsWith('synctone_listening_')) {
+          const nid = k.slice('synctone_listening_'.length);
+          if (nid && localStorage.getItem(k)) {
+            listened.add(nid);
+          }
+        }
+      }
+    }
+    const lastRaw = localStorage.getItem('synctone_last_listening');
+    if (lastRaw) {
+      const parsed = JSON.parse(lastRaw);
+      if (parsed?.novelId) listened.add(parsed.novelId);
+    }
+  } catch (_) {}
+  return { archived, listened };
+}
+
 export default function NovelCatalog({
   mode = 'library', // 'library' | 'archive'
   initialChannel = 'verified',
@@ -73,6 +126,47 @@ export default function NovelCatalog({
   const debouncedSearch = useDebounce(searchQuery, 200);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [localArchiveIds, setLocalArchiveIds] = useState(() => readLocalArchiveAndListeningIds().archived);
+  const [localListeningIds, setLocalListeningIds] = useState(() => readLocalArchiveAndListeningIds().listened);
+  const [serverHistoryIds, setServerHistoryIds] = useState(() => new Set());
+
+  const syncLocalArchiveSets = useCallback(() => {
+    const { archived, listened } = readLocalArchiveAndListeningIds();
+    setLocalArchiveIds(archived);
+    setLocalListeningIds(listened);
+  }, []);
+
+  useEffect(() => {
+    syncLocalArchiveSets();
+    if (typeof window === 'undefined') return undefined;
+    window.addEventListener('storage', syncLocalArchiveSets);
+    window.addEventListener('synctone_archive_updated', syncLocalArchiveSets);
+    return () => {
+      window.removeEventListener('storage', syncLocalArchiveSets);
+      window.removeEventListener('synctone_archive_updated', syncLocalArchiveSets);
+    };
+  }, [syncLocalArchiveSets, mode, refreshKey]);
+
+  useEffect(() => {
+    if (!isArchiveMode || !isAuthenticated || typeof api.playback?.history !== 'function') {
+      setServerHistoryIds(new Set());
+      return undefined;
+    }
+    let cancelled = false;
+    api.playback
+      .history()
+      .then((res) => {
+        if (cancelled) return;
+        const rows = Array.isArray(res?.history) ? res.history : [];
+        setServerHistoryIds(new Set(rows.map((r) => r?.novel_id).filter(Boolean)));
+      })
+      .catch(() => {
+        if (!cancelled) setServerHistoryIds(new Set());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isArchiveMode, isAuthenticated, user?.id, refreshKey]);
 
   const searchInputRef = useRef(null);
   const carouselRef = useRef(null);
@@ -166,20 +260,33 @@ export default function NovelCatalog({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  // In Archive mode, only show novels added/saved by the user or listened to by the user
+  const baseNovels = useMemo(() => {
+    if (!isArchiveMode) return novels;
+    return novels.filter((n) => {
+      if (!n?.id) return false;
+      const addedByUser = Boolean(isAuthenticated && user?.id && n.added_by === user.id);
+      const savedInArchive = localArchiveIds.has(n.id) || hasLocalArchiveBookmark(n.id);
+      const listenedTo =
+        localListeningIds.has(n.id) || hasLocalListeningRecord(n.id) || serverHistoryIds.has(n.id);
+      return addedByUser || savedInArchive || listenedTo;
+    });
+  }, [isArchiveMode, novels, isAuthenticated, user?.id, localArchiveIds, localListeningIds, serverHistoryIds]);
+
   // Extract dynamic genre tags from current novel collection
   const availableGenres = useMemo(() => {
     const set = new Set();
-    novels.forEach((n) => {
+    baseNovels.forEach((n) => {
       if (n.global_tone) {
         set.add(n.global_tone.toUpperCase());
       }
     });
     return ['ALL', ...Array.from(set).slice(0, 4)];
-  }, [novels]);
+  }, [baseNovels]);
 
   // Filter and sort novels by search query, genre chip, and selected sort mode
   const filteredNovels = useMemo(() => {
-    let result = novels;
+    let result = baseNovels;
     if (selectedGenre !== 'ALL') {
       result = result.filter(
         (n) => (n.global_tone || '').toUpperCase() === selectedGenre
@@ -207,30 +314,30 @@ export default function NovelCatalog({
       return [...result].sort((a, b) => Number(b.chapter_count || 0) - Number(a.chapter_count || 0));
     }
     return result;
-  }, [novels, debouncedSearch, selectedGenre, sortBy]);
+  }, [baseNovels, debouncedSearch, selectedGenre, sortBy]);
 
   const archiveStats = useMemo(() => {
     let chapters = 0;
     let verified = 0;
     let community = 0;
-    for (const n of novels) {
+    for (const n of baseNovels) {
       chapters += Number(n?.chapter_count || 0);
       if ((n?.channel || 'verified') === 'community') community += 1;
       else verified += 1;
     }
-    return { total: novels.length, chapters, verified, community };
-  }, [novels]);
+    return { total: baseNovels.length, chapters, verified, community };
+  }, [baseNovels]);
 
   // Auto-reset invalid genre filter across channels
   useEffect(() => {
     if (
       selectedGenre !== 'ALL' &&
-      novels.length > 0 &&
-      !novels.some((n) => (n.global_tone || '').toUpperCase() === selectedGenre)
+      baseNovels.length > 0 &&
+      !baseNovels.some((n) => (n.global_tone || '').toUpperCase() === selectedGenre)
     ) {
       setSelectedGenre('ALL');
     }
-  }, [novels, channel, selectedGenre]);
+  }, [baseNovels, channel, selectedGenre]);
 
   // Netflix & Amazon Prime style automatic billboard rotation state
   const [featuredIndex, setFeaturedIndex] = useState(0);
@@ -446,13 +553,13 @@ export default function NovelCatalog({
                 <div className="space-y-2">
                   <span className="inline-flex items-center gap-2 px-3 py-1 text-[11px] font-mono tracking-wider uppercase border border-[var(--border-strong)] bg-[var(--bg-card)] text-[var(--text-main)] rounded-full">
                     <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                    <span>COMPLETE DIGITAL ARCHIVE // INDEX</span>
+                    <span>PERSONAL ARCHIVE // SAVED &amp; LISTENING</span>
                   </span>
                   <h1 className="font-sans font-black text-3xl sm:text-5xl tracking-tight uppercase text-[var(--text-main)]">
                     Archive &amp; Repertory Index
                   </h1>
                   <p className="text-xs sm:text-sm font-sans text-[var(--text-sub)] max-w-2xl">
-                    Browse every unabridged classic and community upload in alphabetical or chapter-scope order without editorial rotation.
+                    Your personal collection of uploaded novels, volumes saved with + ADD TO ARCHIVE, and books you have been listening to.
                   </p>
                 </div>
 
@@ -1003,14 +1110,29 @@ export default function NovelCatalog({
                   <IconBook className="w-8 h-8 mx-auto text-[var(--text-muted)] opacity-60" />
                 )}
                 <h4 className="text-base font-bold font-sans uppercase text-[var(--text-main)]">
-                  {searchQuery.trim() !== '' ? 'No novels found' : 'No novels available'}
+                  {searchQuery.trim() !== ''
+                    ? 'No novels found'
+                    : isArchiveMode
+                    ? 'Your archive is empty'
+                    : 'No novels available'}
                 </h4>
                 <p className="text-xs text-[var(--text-muted)] font-mono max-w-sm mx-auto">
                   {searchQuery.trim() !== ''
                     ? `No novels match “${searchQuery}”. Try adjusting your search query or filters.`
+                    : isArchiveMode
+                    ? 'Novels you add with “+ ADD TO ARCHIVE”, upload yourself, or start listening to will show up here.'
                     : 'No novels found in this library shelf. Upload a novel or switch channels to browse.'}
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  {isArchiveMode && onNavigate && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('catalog')}
+                      className="boxed-btn px-4 py-2.5 text-xs font-mono uppercase cursor-pointer rounded-full active:scale-95 transition-all hover:scale-105"
+                    >
+                      Browse Library
+                    </button>
+                  )}
                   {(selectedGenre !== 'ALL' || searchQuery.trim() !== '') && (
                     <button
                       type="button"
