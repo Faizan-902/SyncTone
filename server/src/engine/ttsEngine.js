@@ -19,6 +19,7 @@ const {
   stableHash,
 } = require('./mixedVoiceRouter');
 const { ttsWorkerPool } = require('./ttsWorkerPool');
+const { resolveCuratedBestVoice } = require('./curatedBestVoices');
 
 const execFileAsync = promisify(child_process.execFile);
 
@@ -40,18 +41,23 @@ const MAC_VOICE_CANDIDATES = {
   'en-IE-EmilyNeural': ['Moira', 'Shelley (English (UK))', 'Karen', 'Samantha'],
   'en-CA-LiamNeural': ['Reed (English (US))', 'Reed (English (UK))', 'Rishi'],
   'en-US-ChristopherNeural': ['Eddy (English (US))', 'Reed (English (US))', 'Daniel'],
+  'en-US-AndrewMultilingualNeural': ['Rocko (English (US))', 'Reed (English (US))', 'Daniel'],
   'en-US-AndrewNeural': ['Rocko (English (US))', 'Rishi', 'Daniel'],
   'en-US-EricNeural': ['Fred', 'Reed (English (US))', 'Daniel'],
   'en-US-GuyNeural': ['Grandpa (English (US))', 'Eddy (English (US))', 'Daniel'],
+  'en-US-BrianMultilingualNeural': ['Rishi', 'Eddy (English (US))', 'Daniel'],
   'en-US-BrianNeural': ['Rishi', 'Eddy (English (US))', 'Daniel'],
   'en-AU-NatashaNeural': ['Karen', 'Tessa', 'Samantha'],
   'en-NZ-MollyNeural': ['Tessa', 'Karen', 'Moira'],
   'en-CA-ClaraNeural': ['Tara', 'Samantha', 'Karen'],
   'en-US-AriaNeural': ['Samantha', 'Flo (English (US))', 'Karen'],
+  'en-US-AvaMultilingualNeural': ['Flo (English (US))', 'Samantha', 'Tessa'],
   'en-US-AvaNeural': ['Flo (English (US))', 'Samantha', 'Tessa'],
+  'en-US-EmmaMultilingualNeural': ['Shelley (English (US))', 'Serena (Premium)', 'Samantha'],
   'en-US-EmmaNeural': ['Shelley (English (US))', 'Serena (Premium)', 'Samantha'],
   'en-US-JennyNeural': ['Sandy (English (US))', 'Karen', 'Samantha'],
   'en-US-MichelleNeural': ['Grandma (English (UK))', 'Shelley (English (UK))', 'Moira'],
+  'en-US-AnaNeural': ['Sandy (English (US))', 'Flo (English (US))', 'Samantha'],
   bm_george: ['Grandpa (English (UK))', 'Reed (English (UK))', 'Fred', 'Daniel'],
   bm_daniel: ['Eddy (English (UK))', 'Reed (English (UK))', 'Rishi', 'Daniel'],
   bm_lewis: ['Rocko (English (UK))', 'Grandpa (English (UK))', 'Fred', 'Daniel'],
@@ -1172,9 +1178,11 @@ class TTSEngine {
       kokoro: 'kokoro-tts',
       paradee: 'paradee-tts',
       machine: 'machine-tts',
+      best: 'best-curated',
+      curated: 'best-curated',
     };
     const engineChoice = ENGINE_ALIASES[rawEngineChoice] || rawEngineChoice;
-    const KNOWN_ENGINES = new Set(['msedge-tts', 'kokoro-tts', 'paradee-tts', 'paradee-mixed', 'machine-tts', 'auto']);
+    const KNOWN_ENGINES = new Set(['best-curated', 'msedge-tts', 'kokoro-tts', 'paradee-tts', 'paradee-mixed', 'machine-tts', 'auto']);
     if (!KNOWN_ENGINES.has(engineChoice)) {
       throw new Error(`Unsupported TTS engine '${preferredEngine}'`);
     }
@@ -1292,6 +1300,45 @@ class TTSEngine {
     let effectiveSpeed = safeSpeed;
     if (baseRatePct !== 0) {
       effectiveSpeed = normalizeSpeed(Number((effectiveSpeed * (1 + baseRatePct / 100)).toFixed(2)));
+    }
+
+    // 0. Hardcoded Curated Best Voices ("★ Best Voices" Toggle)
+    if (engineChoice === 'best-curated') {
+      const curated = resolveCuratedBestVoice({
+        characterId: charId,
+        speakerName,
+        isNarrator,
+        gender: mixContext.gender || charCatalogEntry?.gender || '',
+      });
+      const speedPct = Math.round((safeSpeed - 1.0) * 100);
+      const totalRate = Math.max(-45, Math.min(60, (curated.rateOffset || 0) + speedPct));
+      const rawPitchSt = Number(mixContext.pitchOffsetSt);
+      const pitchShift = Number.isFinite(rawPitchSt) && rawPitchSt !== 0
+        ? Math.round(Math.max(-6, Math.min(6, rawPitchSt)) * 3)
+        : 0;
+      const totalPitchHz = Math.max(-25, Math.min(25, (curated.pitchHz || 0) + pitchShift));
+      const curatedProsody = {
+        rate: `${totalRate >= 0 ? '+' : ''}${totalRate}%`,
+        pitch: `${totalPitchHz >= 0 ? '+' : ''}${totalPitchHz}Hz`,
+      };
+      try {
+        const res = await this.synthesizeWithEdge(trimmed, curated.voiceId, { prosody: curatedProsody });
+        return {
+          ...res,
+          engine: 'best-curated',
+          resolved_voice_id: curated.voiceId,
+        };
+      } catch (curatedErr) {
+        console.warn(
+          `[TTSEngine] Best-Curated Edge failed for '${curated.voiceId}' (${curatedErr.message}). Falling back to Kokoro/Machine.`
+        );
+        try {
+          const fallbackKokoro = resolveKokoroVoice(curated.voiceId, mixContext);
+          return await this.synthesizeWithKokoro(trimmed, fallbackKokoro, safeSpeed, { failHonestly: true });
+        } catch (_kokoroErr) {
+          return await this.synthesizeWithMachine(trimmed, curated.voiceId, safeSpeed, mixContext);
+        }
+      }
     }
 
     // 1. Explicit Machine TTS

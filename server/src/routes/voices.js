@@ -1,6 +1,7 @@
 const { Router } = require('express');
 const { voiceProfiler, VOICE_PALETTE } = require('../engine/voiceProfiler');
 const { ttsEngine, VALID_KOKORO_VOICES } = require('../engine/ttsEngine');
+const { BEST_HD_VOICES, CURATED_CHARACTER_VOICES } = require('../engine/curatedBestVoices');
 const { audioStitcher } = require('../engine/audioStitcher');
 const { authenticateUser, requireRole } = require('../middleware/auth');
 const { parseByteRange } = require('../services/storageService');
@@ -277,6 +278,8 @@ router.get('/voices', (_req, res) => {
   return res.json({
     available_voices: voiceProfiler.getAvailableVoices(),
     current_assignments: voiceProfiler.getAllAssignments(),
+    curated_best_voices: BEST_HD_VOICES,
+    curated_character_count: Object.keys(CURATED_CHARACTER_VOICES).length,
   });
 });
 
