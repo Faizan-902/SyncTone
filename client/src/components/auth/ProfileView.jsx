@@ -606,7 +606,7 @@ export default function ProfileView({
                 <div className="p-3.5 rounded-xl theme-card border border-[var(--border-subtle)] flex items-center justify-between">
                   <div>
                     <p className="text-xs font-bold theme-heading">OAuth Providers</p>
-                    <p className="text-[11px] theme-muted font-mono">Google / GitHub</p>
+                    <p className="text-[11px] theme-muted font-mono">Google</p>
                   </div>
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase border border-[var(--border-subtle)] theme-muted">
                     Not linked

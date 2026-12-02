@@ -11,9 +11,7 @@ export function AuthProvider({ children }) {
     emailPassword: true,
     passkey: true,
     google: true,
-    github: false,
     googleMode: 'unconfigured',
-    githubMode: 'unconfigured',
     neonAuthUrl: null,
   });
   const providersPromiseRef = useRef(null);
@@ -231,57 +229,28 @@ export function AuthProvider({ children }) {
     []
   );
 
-  const loginWithGithub = useCallback(async ({ username = '', token = '' } = {}) => {
+  const loginWithOAuth = useCallback(async (provider) => {
     setError(null);
-    try {
-      const res = await api.auth.oauthGithubVerify({ username, token });
-      if (res?.user) {
-        setUser(res.user);
-        return { success: true, user: res.user };
-      }
-      throw new Error('GitHub sign-in returned no user session.');
-    } catch (err) {
-      const msg = err instanceof ApiError ? err.message : err.message || 'GitHub sign-in failed.';
-      setError(msg);
-      return { success: false, error: msg };
+    const prov = String(provider || '').toLowerCase();
+    const apiBase = (
+      (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE_URL) ||
+      '/api'
+    ).replace(/\/$/, '');
+
+    // Google uses server-side redirect (/api/auth/oauth/google/start -> direct Google OR Neon Auth bridge)
+    // Pass current window.location.origin so preview deployments return to the exact active build.
+    if (prov === 'google') {
+      const originParam = encodeURIComponent(window.location.origin);
+      const nextParam = encodeURIComponent(window.location.pathname || '/');
+      window.location.assign(`${apiBase}/auth/oauth/google/start?origin=${originParam}&next=${nextParam}`);
+      return { success: true };
     }
+
+    const label = prov ? prov.charAt(0).toUpperCase() + prov.slice(1) : 'OAuth';
+    const msg = `${label} OAuth credentials are not configured yet on this deployment. Sign in with Passkey or Email/Password below.`;
+    setError(msg);
+    return { success: false, error: msg };
   }, []);
-
-  const loginWithOAuth = useCallback(
-    async (provider) => {
-      setError(null);
-      const prov = String(provider || '').toLowerCase();
-      const apiBase = (
-        (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE_URL) ||
-        '/api'
-      ).replace(/\/$/, '');
-
-      // Google uses server-side redirect (/api/auth/oauth/google/start -> direct Google OR Neon Auth bridge)
-      // Pass current window.location.origin so preview deployments return to the exact active build.
-      if (prov === 'google') {
-        const originParam = encodeURIComponent(window.location.origin);
-        const nextParam = encodeURIComponent(window.location.pathname || '/');
-        window.location.assign(`${apiBase}/auth/oauth/google/start?origin=${originParam}&next=${nextParam}`);
-        return { success: true };
-      }
-
-      const activeProviders = await loadProviders();
-      if (prov === 'github' && activeProviders?.githubMode === 'oauth') {
-        window.location.assign(`${apiBase}/auth/oauth/github/start`);
-        return { success: true };
-      }
-
-      if (prov === 'github') {
-        return { success: false, needsGithubHandle: true };
-      }
-
-      const label = prov.charAt(0).toUpperCase() + prov.slice(1);
-      const msg = `${label} OAuth credentials are not configured yet on this deployment. Sign in with Passkey or Email/Password below.`;
-      setError(msg);
-      return { success: false, error: msg };
-    },
-    [loadProviders]
-  );
 
   const logout = useCallback(async () => {
     setError(null);
@@ -342,7 +311,6 @@ export function AuthProvider({ children }) {
       loginWithPasskey,
       registerWithPasskey,
       loginWithOAuth,
-      loginWithGithub,
       logout,
       refreshSession,
       updateProfile,
@@ -362,7 +330,6 @@ export function AuthProvider({ children }) {
       loginWithPasskey,
       registerWithPasskey,
       loginWithOAuth,
-      loginWithGithub,
       logout,
       refreshSession,
       updateProfile,

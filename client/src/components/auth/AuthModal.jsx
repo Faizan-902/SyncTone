@@ -28,14 +28,6 @@ function GoogleLogo({ className = 'w-4 h-4' }) {
   );
 }
 
-function GitHubLogo({ className = 'w-4 h-4' }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
-      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12Z" />
-    </svg>
-  );
-}
-
 export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
   const {
     login,
@@ -43,16 +35,12 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
     loginWithPasskey,
     registerWithPasskey,
     loginWithOAuth,
-    loginWithGithub,
     error,
     clearError,
   } = useAuth();
 
   const [mode, setMode] = useState(initialMode); // 'login' | 'register'
   const [usePasskeySignup, setUsePasskeySignup] = useState(false);
-  const [githubPanelOpen, setGithubPanelOpen] = useState(false);
-  const [githubUsername, setGithubUsername] = useState('');
-  const [githubToken, setGithubToken] = useState('');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -66,7 +54,6 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
   const modalRef = useRef(null);
   const emailInputRef = useRef(null);
   const usernameInputRef = useRef(null);
-  const githubInputRef = useRef(null);
   const triggerRef = useRef(null);
   const prefersReduced = useReducedMotion();
 
@@ -82,9 +69,6 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
     setUsername('');
     setRole('reader');
     setUsePasskeySignup(false);
-    setGithubPanelOpen(false);
-    setGithubUsername('');
-    setGithubToken('');
     setValidationError('');
     clearError?.();
     onClose();
@@ -102,7 +86,6 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
   useEffect(() => {
     setMode(initialMode);
     setUsePasskeySignup(false);
-    setGithubPanelOpen(false);
   }, [initialMode]);
 
   useEffect(() => {
@@ -110,18 +93,16 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
       clearError?.();
       setValidationError('');
       setTimeout(() => {
-        if (githubPanelOpen) githubInputRef.current?.focus();
-        else if (usePasskeySignup && mode === 'register') usernameInputRef.current?.focus();
+        if (usePasskeySignup && mode === 'register') usernameInputRef.current?.focus();
         else emailInputRef.current?.focus();
       }, 50);
     } else {
       setPassword('');
       setShowPassword(false);
       setUsePasskeySignup(false);
-      setGithubPanelOpen(false);
       setValidationError('');
     }
-  }, [isOpen, mode, usePasskeySignup, githubPanelOpen, clearError]);
+  }, [isOpen, mode, usePasskeySignup, clearError]);
 
   useEffect(() => {
     function handleKeyDown(e) {
@@ -240,36 +221,6 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
     }
   };
 
-  const handleGitHubClick = async () => {
-    setValidationError('');
-    clearError?.();
-    const res = await loginWithOAuth?.('github');
-    if (res?.needsGithubHandle) {
-      setGithubPanelOpen(true);
-    }
-  };
-
-  const handleGitHubSubmit = async (e) => {
-    e.preventDefault();
-    setValidationError('');
-    clearError?.();
-    const trimmedHandle = githubUsername.trim();
-    const trimmedToken = githubToken.trim();
-    if (!trimmedToken) {
-      setValidationError('Enter a GitHub Personal Access Token (read:user / user:email) to verify your account.');
-      return;
-    }
-    setIsSubmitting(true);
-    try {
-      const res = await loginWithGithub?.({ username: trimmedHandle, token: trimmedToken });
-      if (res?.success) {
-        handleClose();
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const displayError = validationError || error;
   const webAuthnReady = isWebAuthnSupported();
   const busy = isSubmitting || passkeyBusy;
@@ -326,108 +277,29 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
               {/* Title & Subheading */}
               <div className="mb-4">
                 <h2 id="auth-modal-title" className="text-2xl font-bold theme-heading font-serif">
-                  {githubPanelOpen
-                    ? 'Continue with GitHub'
-                    : mode === 'login'
-                      ? 'Welcome Back'
-                      : 'Join SyncTone'}
+                  {mode === 'login' ? 'Welcome Back' : 'Join SyncTone'}
                 </h2>
                 <p className="text-xs theme-sub mt-1 leading-relaxed">
-                  {githubPanelOpen
-                    ? 'Verify your GitHub handle to sync your profile and avatar.'
-                    : mode === 'login'
-                      ? 'Sign in to access your saved audio library and synced progress.'
-                      : 'Create an account to start listening and assigning character voices.'}
+                  {mode === 'login'
+                    ? 'Sign in to access your saved audio library and synced progress.'
+                    : 'Create an account to upload books, listen, and assign character voices.'}
                 </p>
               </div>
 
-              {githubPanelOpen ? (
-                <>
-                  {displayError && (
-                    <div className="mb-3 p-3 rounded-xl bg-[var(--danger)]/10 border border-[var(--danger)]/20 text-[var(--danger)] text-xs font-semibold">
-                      {displayError}
-                    </div>
-                  )}
+              <>
+                {/* Quick Social + Passkey Options */}
+                <div className="space-y-2 mb-4">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => loginWithOAuth?.('google')}
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl theme-card border border-[var(--border-strong)] hover:bg-[var(--bg-hover)] text-xs font-semibold theme-heading transition cursor-pointer disabled:opacity-50"
+                  >
+                    <GoogleLogo className="w-4 h-4 shrink-0" />
+                    <span>Continue with Google</span>
+                  </button>
 
-                  <form onSubmit={handleGitHubSubmit} className="space-y-3.5">
-                    <div>
-                      <label htmlFor="auth-github-username" className="block text-xs font-semibold theme-sub mb-1">
-                        GitHub Username or Profile URL
-                      </label>
-                      <input
-                        ref={githubInputRef}
-                        id="auth-github-username"
-                        type="text"
-                        value={githubUsername}
-                        onChange={(e) => setGithubUsername(e.target.value)}
-                        placeholder="e.g. NamahOmprakash"
-                        disabled={busy}
-                        className="w-full px-3.5 py-2.5 theme-card border rounded-xl text-xs placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--border-focus)] transition"
-                      />
-                    </div>
-
-                    <div>
-                      <label htmlFor="auth-github-token" className="block text-xs font-semibold theme-sub mb-1">
-                        GitHub Personal Access Token
-                      </label>
-                      <input
-                        id="auth-github-token"
-                        type="password"
-                        value={githubToken}
-                        onChange={(e) => setGithubToken(e.target.value)}
-                        placeholder="ghp_... (read:user / user:email)"
-                        disabled={busy}
-                        className="w-full px-3.5 py-2.5 theme-card border rounded-xl text-xs placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--border-focus)] transition"
-                      />
-                    </div>
-
-                    <button
-                      type="submit"
-                      disabled={busy}
-                      className="w-full py-3 px-6 bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-[var(--on-accent)] font-bold rounded-full shadow-md text-xs transition-all duration-200 hover:scale-[1.02] min-h-[44px] cursor-pointer disabled:opacity-50"
-                    >
-                      {isSubmitting ? 'Verifying GitHub Profile...' : 'Continue with GitHub'}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setGithubPanelOpen(false);
-                        setValidationError('');
-                        clearError?.();
-                      }}
-                      className="w-full py-2 text-xs theme-muted hover:text-[var(--text-main)] font-mono cursor-pointer"
-                    >
-                      ← Back to all sign-in options
-                    </button>
-                  </form>
-                </>
-              ) : (
-                <>
-                  {/* Quick Social + Passkey Options */}
-                  <div className="space-y-2 mb-4">
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => loginWithOAuth?.('google')}
-                        className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl theme-card border border-[var(--border-strong)] hover:bg-[var(--bg-hover)] text-xs font-semibold theme-heading transition cursor-pointer disabled:opacity-50"
-                      >
-                        <GoogleLogo className="w-4 h-4 shrink-0" />
-                        <span>Google</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={handleGitHubClick}
-                        className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl theme-card border border-[var(--border-strong)] hover:bg-[var(--bg-hover)] text-xs font-semibold theme-heading transition cursor-pointer disabled:opacity-50"
-                      >
-                        <GitHubLogo className="w-4 h-4 shrink-0" />
-                        <span>GitHub</span>
-                      </button>
-                    </div>
-
-                    {webAuthnReady && (
+                  {webAuthnReady && (
                       <button
                         type="button"
                         disabled={busy}
@@ -567,7 +439,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
                           disabled={busy}
                           className="w-full px-3.5 py-2.5 theme-card border rounded-xl text-xs focus:outline-none focus:border-[var(--border-focus)] transition"
                         >
-                          <option value="reader">Reader (Listen &amp; Read only)</option>
+                          <option value="reader">Reader (Listen, Read &amp; Upload Own Novels)</option>
                           <option value="writer">Writer (Upload Novels &amp; Manage Cast)</option>
                         </select>
                       </div>
@@ -588,7 +460,6 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
                     </button>
                   </form>
                 </>
-              )}
             </div>
 
             {/* Mode Switcher Footer */}
@@ -599,7 +470,6 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
                   <button
                     type="button"
                     onClick={() => {
-                      setGithubPanelOpen(false);
                       setUsePasskeySignup(false);
                       setMode('register');
                     }}
@@ -614,7 +484,6 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
                   <button
                     type="button"
                     onClick={() => {
-                      setGithubPanelOpen(false);
                       setUsePasskeySignup(false);
                       setMode('login');
                     }}
