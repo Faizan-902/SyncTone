@@ -248,7 +248,7 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
 
   const ttsReadAlongEnabled = playbackMode === 'tts';
 
-  // 5-Engine Selection: 'msedge-tts' | 'kokoro-tts' | 'paradee-tts' | 'paradee-mixed' | 'machine-tts'
+  // 6-Engine Selection: 'best-curated' | 'msedge-tts' | 'kokoro-tts' | 'paradee-tts' | 'paradee-mixed' | 'machine-tts'
   // Persisted in localStorage so selected engine survives page refresh
   const [ttsEngine, setTtsEngine] = useState(() => {
     try {
@@ -633,7 +633,7 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
         `&novel_id=${encodeURIComponent(novelId)}` +
         `&chapter_id=${encodeURIComponent(chapterId)}`;
 
-      if (targetVoiceId) {
+      if (targetVoiceId && currentEngine !== 'best-curated') {
         speakUrl += '&explicit_voice=true';
       }
       if (timbrePitchSt !== 0) {

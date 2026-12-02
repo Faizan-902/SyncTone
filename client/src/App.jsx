@@ -1152,6 +1152,8 @@ function AppContent() {
               <CharacterRoster
                 chapterId={currentChapter?.id || ''}
                 segments={chapterSegments}
+                ttsEngine={audioSync.ttsEngine}
+                onSelectTtsEngine={audioSync.setTtsEngine}
                 onClose={() => setShowRoster(false)}
                 onVoiceChange={(charId, newVoiceId) => {
                   setChapterSegments((prev) =>

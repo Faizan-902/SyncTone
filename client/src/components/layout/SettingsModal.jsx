@@ -436,6 +436,35 @@ export default function SettingsModal({
             </div>
 
             <div className="space-y-2 mt-2">
+              {/* Best Curated HD Neural Cast Toggle */}
+              <button
+                type="button"
+                onClick={() => handleSelectEngine('best-curated')}
+                className={`w-full text-left p-3 rounded-xl theme-card border transition-all cursor-pointer flex items-center justify-between shadow-xs ${
+                  activeEngine === 'best-curated'
+                    ? 'border-[var(--text-main)] ring-1 ring-[var(--text-main)] bg-[var(--accent-surface)]'
+                    : 'border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]/60'
+                }`}
+              >
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-main)]" />
+                    <span className="font-bold theme-heading">★ Best Voices (Curated HD Cast)</span>
+                    {activeEngine === 'best-curated' && (
+                      <span className="text-[9px] font-mono font-semibold px-2 py-0.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-main)]">
+                        Active
+                      </span>
+                    )}
+                  </div>
+                  <p className="theme-muted text-[10px] mt-0.5 font-mono">
+                    Hardcoded character-tuned Multilingual HD &amp; Regional Neural cast
+                  </p>
+                </div>
+                <span className="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-[var(--accent)] text-[var(--on-accent)] font-bold border border-[var(--border-strong)] shadow-xs">
+                  Curated HD
+                </span>
+              </button>
+
               {/* Voice 1: Studio Cast */}
               <button
                 type="button"

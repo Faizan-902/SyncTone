@@ -39,6 +39,14 @@ export const PARADEE_VOICE_OPTIONS = [
   { id: 'af_heart', label: 'Heart — Warm Female Lead (af_heart)' },
 ];
 
+export const BEST_MULTILINGUAL_VOICES = [
+  { id: 'en-US-AndrewMultilingualNeural', label: '★ Andrew HD Multilingual — Warm Literary Lead' },
+  { id: 'en-US-AvaMultilingualNeural', label: '★ Ava HD Multilingual — Expressive Heroine' },
+  { id: 'en-US-BrianMultilingualNeural', label: '★ Brian HD Multilingual — Sincere Storyteller' },
+  { id: 'en-US-EmmaMultilingualNeural', label: '★ Emma HD Multilingual — Clear Conversational' },
+  { id: 'en-AU-WilliamMultilingualNeural', label: '★ William HD Multilingual — Crisp Aristocratic' },
+];
+
 export const MACHINE_EXTRA_VOICE_OPTIONS = [
   { id: 'mac_reed', label: 'Reed — British Male Extra (mac_reed)' },
   { id: 'mac_moira', label: 'Moira — Irish Female Extra (mac_moira)' },
@@ -53,11 +61,14 @@ export const MACHINE_EXTRA_VOICE_OPTIONS = [
 const NEURAL_PREFIX_RE = /^(en-|af_|am_|bf_|bm_)/i;
 
 export function buildCanonicalVoiceGroups(availableVoices = {}, extraIds = []) {
-  const canonical = CANONICAL_NEURAL_VOICES.map((v) => ({
+  const bestHd = BEST_MULTILINGUAL_VOICES.map((v) => ({ ...v }));
+  const bestIds = new Set(bestHd.map((v) => v.id));
+  const canonical = CANONICAL_NEURAL_VOICES.filter((v) => !bestIds.has(v.id)).map((v) => ({
     id: v.id,
     label: `${v.id} — ${v.label}`,
   }));
   const seenIds = new Set([
+    ...bestHd.map((v) => v.id),
     ...canonical.map((v) => v.id),
     ...PARADEE_VOICE_OPTIONS.map((v) => v.id),
     ...MACHINE_EXTRA_VOICE_OPTIONS.map((v) => v.id),
@@ -78,6 +89,7 @@ export function buildCanonicalVoiceGroups(availableVoices = {}, extraIds = []) {
   }
 
   return {
+    bestHd,
     canonical,
     dynamic,
     paradee: PARADEE_VOICE_OPTIONS,
@@ -88,6 +100,15 @@ export function buildCanonicalVoiceGroups(availableVoices = {}, extraIds = []) {
 export function VoiceOptionGroups({ groups }) {
   return (
     <>
+      {groups.bestHd?.length > 0 && (
+        <optgroup label="★ Best HD Multilingual Voices">
+          {groups.bestHd.map((opt) => (
+            <option key={`besthd_${opt.id}`} value={opt.id}>
+              {opt.label}
+            </option>
+          ))}
+        </optgroup>
+      )}
       <optgroup label="Canonical Neural Voices">
         {groups.canonical.map((opt) => (
           <option key={opt.id} value={opt.id}>
@@ -470,6 +491,7 @@ export const NEURAL_VOICES = [
 ];
 
 const AUDITION_ENGINES = [
+  { id: 'best-curated', label: '★ Best Voices (Curated HD)' },
   { id: 'msedge-tts', label: 'Edge TTS Neural' },
   { id: 'kokoro-tts', label: 'Kokoro v1.0 ONNX' },
   { id: 'paradee-tts', label: 'Paradee-8M ONNX' },

@@ -723,7 +723,9 @@ export default function AudioPlayer({
                 onChange={(e) => onChangeTtsEngine(e.target.value)}
                 className="boxed-btn px-2 py-1 text-[11px] font-mono bg-[var(--bg-card)] text-[var(--text-main)] border border-[var(--border-strong)] cursor-pointer focus:outline-none rounded-xl shadow-xs transition-all max-w-[138px] xl:max-w-[162px] truncate"
                 title={`TTS Engine: ${
-                  ttsEngine === 'msedge-tts'
+                  ttsEngine === 'best-curated'
+                    ? 'Best Voices (Curated HD Neural Cast)'
+                    : ttsEngine === 'msedge-tts'
                     ? 'Microsoft Edge Cloud Neural TTS'
                     : ttsEngine === 'kokoro-tts'
                     ? 'Kokoro-TTS Local ONNX Fallback'
@@ -735,6 +737,7 @@ export default function AudioPlayer({
                 }`}
                 aria-label="Select TTS Engine"
               >
+                <option value="best-curated">★ Best Voices</option>
                 <option value="msedge-tts">Microsoft TTS</option>
                 <option value="kokoro-tts">Kokoro-TTS</option>
                 <option value="paradee-tts">Paradee-8M</option>

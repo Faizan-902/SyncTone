@@ -33,6 +33,8 @@ export default function CharacterRoster({
   segments = [],
   onClose,
   onVoiceChange,
+  ttsEngine,
+  onSelectTtsEngine,
 }) {
   const [characters, setCharacters] = useState([]);
   const [customCharacters, setCustomCharacters] = useState([]);
@@ -301,7 +303,22 @@ export default function CharacterRoster({
             {characters.length} character{characters.length === 1 ? '' : 's'} detected in this chapter
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          {onSelectTtsEngine && (
+            <button
+              type="button"
+              onClick={() => onSelectTtsEngine(ttsEngine === 'best-curated' ? 'msedge-tts' : 'best-curated')}
+              aria-pressed={ttsEngine === 'best-curated'}
+              className={`text-[10px] font-mono px-2 py-1 rounded-full border flex items-center gap-1 cursor-pointer transition ${
+                ttsEngine === 'best-curated'
+                  ? 'bg-[var(--accent)] text-[var(--on-accent)] border-[var(--accent)] font-bold'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-main)] border-[var(--border-subtle)] hover:border-[var(--text-main)]'
+              }`}
+              title="Toggle curated HD Multilingual & Neural character voice overrides"
+            >
+              <span>★ BEST VOICES</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowAddForm((prev) => !prev)}
