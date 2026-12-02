@@ -9,7 +9,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useAudioSync } from '@/hooks/useAudioSync';
 import { usePlaybackProgress } from '@/hooks/usePlaybackProgress';
 import { useSynthesisProgress } from '@/hooks/useSynthesisProgress';
-import { api, resolveMediaUrl } from '@/services/api';
+import { api, resolveMediaUrl, clearNovelCatalogCache } from '@/services/api';
 
 import SidebarNav from '@/components/layout/SidebarNav';
 import TopHeader from '@/components/layout/TopHeader';
@@ -126,6 +126,9 @@ function AppContent() {
       return null;
     }
   }, []);
+
+  // Track newly created novels/chapters to force fresh catalog refreshes
+  const [catalogRefreshKey, setCatalogRefreshKey] = useState(0);
 
   // Sanitized timeline when TTS Clean is active
   const [sanitizedTimeline, setSanitizedTimeline] = useState(null);
@@ -938,7 +941,8 @@ function AppContent() {
               <ErrorBoundary resetKey={view === 'archive' ? 'archive' : pathname} friendlyMessage="Couldn't load library catalog.">
                 <NovelCatalog
                   mode={view === 'archive' ? 'archive' : 'library'}
-                  initialChannel={view === 'archive' ? (pathname === '/community' ? 'community' : 'all') : 'verified'}
+                  initialChannel={view === 'archive' ? (pathname === '/community' ? 'community' : 'all') : 'all'}
+                  refreshKey={catalogRefreshKey}
                   onSelectNovel={handleSelectNovel}
                   onSelectChapter={handleSelectChapter}
                   onOpenAddNovel={() => setShowAddNovelModal(true)}
@@ -1049,6 +1053,8 @@ function AppContent() {
                   defaultParserEngine={defaultParserEngine}
                   onSelectParserEngine={handleSelectParserEngine}
                   onNovelCreated={(newNovel, firstChapter) => {
+                    clearNovelCatalogCache();
+                    setCatalogRefreshKey((k) => k + 1);
                     if (firstChapter) {
                       handleSelectChapter(newNovel, firstChapter);
                     } else {
@@ -1216,9 +1222,15 @@ function AppContent() {
                 isOpen={showAddNovelModal}
                 onClose={() => setShowAddNovelModal(false)}
                 onOpenAuth={handleOpenAuth}
-                onSelectChapter={handleSelectChapter}
+                onSelectChapter={(novel, firstChapter) => {
+                  clearNovelCatalogCache();
+                  setCatalogRefreshKey((k) => k + 1);
+                  handleSelectChapter(novel, firstChapter);
+                }}
                 initialParserEngine={defaultParserEngine}
                 onNovelCreated={(newNovel, firstChapter) => {
+                  clearNovelCatalogCache();
+                  setCatalogRefreshKey((k) => k + 1);
                   if (firstChapter) {
                     handleSelectChapter(newNovel, firstChapter);
                   } else {
@@ -1236,6 +1248,8 @@ function AppContent() {
                 novel={currentNovel}
                 onClose={() => setShowUploadChapterModal(false)}
                 onChapterUploaded={(newChapter) => {
+                  clearNovelCatalogCache();
+                  setCatalogRefreshKey((k) => k + 1);
                   handleSelectChapter(currentNovel, newChapter);
                 }}
               />

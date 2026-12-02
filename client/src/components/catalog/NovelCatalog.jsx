@@ -38,6 +38,7 @@ const getCachedNovelsForChannel = (ch) => {
 export default function NovelCatalog({
   mode = 'library', // 'library' | 'archive'
   initialChannel = 'verified',
+  refreshKey = 0,
   onChannelChange,
   onSelectNovel,
   onSelectChapter,
@@ -108,13 +109,15 @@ export default function NovelCatalog({
   };
 
   // Fetch novels by channel filter
-  const fetchNovels = async (selectedChannel, signal) => {
+  const fetchNovels = async (selectedChannel, signal, { forceFresh = false } = {}) => {
     const seq = ++fetchSeqRef.current;
     setIsLoading(true);
     setError(null);
     try {
       const channelParam = selectedChannel === 'all' ? undefined : selectedChannel;
-      const data = await api.novels.list(channelParam);
+      const data = forceFresh
+        ? await api.novels.list(channelParam, { fresh: true })
+        : await api.novels.list(channelParam);
       if (seq !== fetchSeqRef.current || (signal && signal.aborted)) return;
       const loadedNovels = data?.novels || [];
       setNovels(loadedNovels);
@@ -142,9 +145,9 @@ export default function NovelCatalog({
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchNovels(channel, controller.signal);
+    fetchNovels(channel, controller.signal, { forceFresh: refreshKey > 0 });
     return () => controller.abort();
-  }, [channel]);
+  }, [channel, refreshKey]);
 
   // Global "/" keyboard shortcut to focus search
   useEffect(() => {

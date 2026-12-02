@@ -52,18 +52,8 @@ const upload = multer({
  */
 router.get('/novels', async (req, res) => {
   try {
-    const { channel, fresh } = req.query;
+    const { channel } = req.query;
     const channelFilter = channel && ALLOWED_CHANNELS.includes(channel) ? channel : null;
-    const cacheKey = channelFilter || '__all__';
-    const bypassCache = process.env.NODE_ENV === 'test' || fresh === '1' || fresh === 'true';
-
-    if (!bypassCache) {
-      const cached = novelsListCache.get(cacheKey);
-      if (cached && Date.now() - cached.ts < NOVELS_CACHE_TTL_MS) {
-        res.set('Cache-Control', 'public, max-age=5, stale-while-revalidate=30');
-        return res.json(cached.payload);
-      }
-    }
 
     const query = `
       SELECT
@@ -96,8 +86,8 @@ router.get('/novels', async (req, res) => {
 
     const result = await pool.query(query, [channelFilter]);
     const payload = { novels: result.rows };
-    novelsListCache.set(cacheKey, { ts: Date.now(), payload });
-    res.set('Cache-Control', 'public, max-age=5, stale-while-revalidate=30');
+    novelsListCache.set(channelFilter || '__all__', { ts: Date.now(), payload });
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     return res.json(payload);
   } catch (err) {
     console.error('[Novels List Error]:', err.message);
@@ -401,9 +391,10 @@ router.post('/novels', authenticateUser, async (req, res) => {
         throw { status: 400, message: `User with id '${added_by}' does not exist.` };
       }
 
+      const initialStatus = Array.isArray(rawChapters) && rawChapters.length > 0 ? 'published' : 'draft';
       const query = `
-        INSERT INTO novels (title, synopsis, channel, added_by, global_tone, cover_object)
-        VALUES ($1, $2, $3, $4, $5, $6)
+        INSERT INTO novels (title, synopsis, channel, status, added_by, global_tone, cover_object)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
         RETURNING *;
       `;
 
@@ -411,6 +402,7 @@ router.post('/novels', authenticateUser, async (req, res) => {
         title.trim(),
         synopsis ? synopsis.trim() : '',
         normalizedChannel,
+        initialStatus,
         added_by,
         global_tone,
         cover_object,

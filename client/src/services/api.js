@@ -25,6 +25,28 @@ const ENV_BACKEND_ORIGIN =
 const API_BASE = (ENV_API_BASE || '/api').replace(/\/$/, '');
 const UPLOAD_API_BASE = (ENV_UPLOAD_API_BASE || API_BASE).replace(/\/$/, '');
 
+const NOVEL_CACHE_KEYS = [
+  'synctone_cached_novels_all',
+  'synctone_cached_novels_verified',
+  'synctone_cached_novels_community',
+];
+let lastNovelMutationAt = 0;
+
+export function clearNovelCatalogCache() {
+  lastNovelMutationAt = Date.now();
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      for (const key of NOVEL_CACHE_KEYS) {
+        sessionStorage.removeItem(key);
+      }
+    }
+  } catch (_) {}
+}
+
+export function shouldForceFreshNovels() {
+  return lastNovelMutationAt > 0 && Date.now() - lastNovelMutationAt < 60000;
+}
+
 export function resolveMediaUrl(url) {
   if (!url || typeof url !== 'string') return url;
   if (/^(https?:|data:|blob:)/i.test(url)) return url;
@@ -184,10 +206,31 @@ export const api = {
 
   // Novels Endpoints
   novels: {
-    list: (channel, opts = {}) => api.get(`/novels${channel ? `?channel=${encodeURIComponent(channel)}` : ''}`, opts),
+    list: (channel, opts = {}) => {
+      const { fresh, ...reqOpts } = opts || {};
+      const params = new URLSearchParams();
+      if (channel) params.set('channel', channel);
+      const shouldBypass = Boolean(fresh || shouldForceFreshNovels());
+      if (shouldBypass) {
+        params.set('fresh', '1');
+      }
+      const qs = params.toString();
+      return api.get(`/novels${qs ? `?${qs}` : ''}`, {
+        ...(shouldBypass ? { cache: 'no-store' } : {}),
+        ...reqOpts,
+      });
+    },
     get: (id) => api.get(`/novels/${id}`),
-    create: (novelData) => api.post('/novels', novelData),
-    patch: (id, data) => api.patch(`/novels/${id}`, data),
+    create: async (novelData) => {
+      const res = await api.post('/novels', novelData);
+      clearNovelCatalogCache();
+      return res;
+    },
+    patch: async (id, data) => {
+      const res = await api.patch(`/novels/${id}`, data);
+      clearNovelCatalogCache();
+      return res;
+    },
     delete: (_id) =>
       Promise.reject(
         new ApiError(
@@ -196,7 +239,11 @@ export const api = {
           { code: 'PERMANENT_DELETION_DISABLED' }
         )
       ),
-    uploadChapter: (novelId, chapterData) => api.post(`/novels/${novelId}/chapters`, chapterData),
+    uploadChapter: async (novelId, chapterData) => {
+      const res = await api.post(`/novels/${novelId}/chapters`, chapterData);
+      clearNovelCatalogCache();
+      return res;
+    },
     parseFile: (payload, parserEngine = 'heuristic', parserConfig = null) => {
       if (typeof FormData !== 'undefined' && payload instanceof FormData) {
         if (parserEngine && !payload.has('parser_engine')) {

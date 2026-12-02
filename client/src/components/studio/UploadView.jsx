@@ -97,7 +97,13 @@ export default function UploadView({
   const [pastedText, setPastedText] = useState('');
   const [globalTone, setGlobalTone] = useState('Victorian Mystery');
   const [customGenreMode, setCustomGenreMode] = useState(false);
-  const [channel, setChannel] = useState('community');
+  const [channel, setChannel] = useState(() => (user?.role === 'admin' ? 'verified' : 'community'));
+
+  React.useEffect(() => {
+    if (user?.role && user.role !== 'admin' && channel === 'verified') {
+      setChannel('community');
+    }
+  }, [user?.role, channel]);
   const [parsedChapters, setParsedChapters] = useState([]);
   const [parsedCharacters, setParsedCharacters] = useState([]);
   const [coverUrl, setCoverUrl] = useState('');
@@ -787,7 +793,9 @@ export default function UploadView({
               className="w-full h-[42px] px-3.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-sm text-[var(--text-main)] focus:outline-none focus:border-[var(--text-main)] font-mono truncate"
             >
               <option value="community">Community Archive</option>
-              <option value="verified">Verified Repertory</option>
+              <option value="verified" disabled={user?.role !== 'admin'}>
+                Verified Repertory{user?.role !== 'admin' ? ' (Admin Only)' : ''}
+              </option>
             </select>
           </div>
 
