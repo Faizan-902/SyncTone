@@ -6,7 +6,7 @@
   "outputDirectory": "client/dist",
   "functions": {
     "api/index.js": {
-      "includeFiles": "server/src/**",
+      "includeFiles": "{server/src/**,server/scripts/seedDemos.js}",
       "maxDuration": 60
     }
   },

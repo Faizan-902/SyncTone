@@ -13,8 +13,12 @@ async function ensureInitialized() {
       const [mongoRes, pgRes] = await Promise.allSettled([
         connectMongo(),
         connectPostgres().then(async () => {
-          const { ensureVoiceCatalog } = require('../server/scripts/seedDemos');
-          await ensureVoiceCatalog(pool);
+          try {
+            const { ensureVoiceCatalog } = require('../server/scripts/seedDemos');
+            await ensureVoiceCatalog(pool);
+          } catch (seedErr) {
+            console.warn('[Vercel API] Skipping voice catalog seed:', seedErr.message);
+          }
         }),
       ]);
       if (mongoRes.status === 'rejected') {
