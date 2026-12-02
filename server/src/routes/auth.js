@@ -269,7 +269,6 @@ async function verifyNeonAuthJwt(tokenStr) {
  */
 router.get('/auth/providers', (_req, res) => {
   const googleOAuth = Boolean(config.auth?.google?.clientId && config.auth?.google?.clientSecret);
-  const githubOAuth = Boolean(config.auth?.github?.clientId && config.auth?.github?.clientSecret);
   const neonAuthUrl = config.auth?.neonAuthBaseUrl || null;
 
   return res.json({
@@ -277,8 +276,6 @@ router.get('/auth/providers', (_req, res) => {
     passkey: true,
     google: Boolean(googleOAuth || neonAuthUrl),
     googleMode: googleOAuth ? 'oauth' : neonAuthUrl ? 'neon_auth' : 'unconfigured',
-    github: githubOAuth,
-    githubMode: githubOAuth ? 'oauth' : 'unconfigured',
     neonAuthUrl,
   });
 });
@@ -396,7 +393,7 @@ router.post('/auth/login', async (req, res) => {
     const userRecord = result.rows[0];
     if (!userRecord.password_hash) {
       return res.status(400).json({
-        error: 'This account was created without a password. Please sign in with your Passkey, Google, or GitHub account.',
+        error: 'This account was created without a password. Please sign in with your Passkey or Google account.',
       });
     }
 
@@ -855,7 +852,7 @@ function isSafeReturnOrigin(candidate) {
 
 /**
  * GET /api/auth/oauth/:provider/start
- * Initiates OAuth 2.0 login flow for Google or GitHub (direct or via server-side Neon Auth redirect).
+ * Initiates OAuth 2.0 login flow for Google (direct or via server-side Neon Auth redirect).
  */
 router.get('/auth/oauth/:provider/start', async (req, res) => {
   const provider = String(req.params.provider || '').toLowerCase();
@@ -864,7 +861,7 @@ router.get('/auth/oauth/:provider/start', async (req, res) => {
   const returnOrigin = isSafeReturnOrigin(requestedOrigin) ? requestedOrigin : baseOrigin;
   const returnTo = typeof req.query.next === 'string' && req.query.next.startsWith('/') ? req.query.next : '/';
 
-  if (!['google', 'github'].includes(provider)) {
+  if (provider !== 'google') {
     return res.status(400).json({ error: `Unsupported OAuth provider '${provider}'.` });
   }
 
@@ -872,10 +869,10 @@ router.get('/auth/oauth/:provider/start', async (req, res) => {
     await ensureAuthSchemaTables(pool);
     const state = crypto.randomBytes(24).toString('base64url');
     const callbackUrl =
-      (provider === 'google' ? config.auth?.google?.redirectUri : config.auth?.github?.redirectUri) ||
+      config.auth?.google?.redirectUri ||
       `${returnOrigin}/api/auth/oauth/${provider}/callback`;
 
-    if (provider === 'google' && config.auth?.google?.clientId && config.auth?.google?.clientSecret) {
+    if (config.auth?.google?.clientId && config.auth?.google?.clientSecret) {
       await pool.query(
         `INSERT INTO auth_challenges (challenge_id, challenge, flow_type, metadata, expires_at)
          VALUES ($1::varchar, $1::text, 'oauth_google', $2::jsonb, $3)`,
@@ -944,21 +941,6 @@ router.get('/auth/oauth/:provider/start', async (req, res) => {
       });
 
       return res.redirect(oauthUrl);
-    }
-
-    if (provider === 'github' && config.auth?.github?.clientId && config.auth?.github?.clientSecret) {
-      await pool.query(
-        `INSERT INTO auth_challenges (challenge_id, challenge, flow_type, metadata, expires_at)
-         VALUES ($1::varchar, $1::text, 'oauth_github', $2::jsonb, $3)`,
-        [state, JSON.stringify({ returnTo, callbackUrl, baseOrigin: returnOrigin }), new Date(Date.now() + 10 * 60 * 1000)]
-      );
-      const params = new URLSearchParams({
-        client_id: config.auth.github.clientId,
-        redirect_uri: callbackUrl,
-        scope: 'read:user user:email',
-        state,
-      });
-      return res.redirect(`https://github.com/login/oauth/authorize?${params.toString()}`);
     }
 
     return res.redirect(`${returnOrigin}/?auth_error=${provider}_not_configured`);
@@ -1218,6 +1200,10 @@ router.get('/auth/oauth/:provider/callback', async (req, res) => {
   const { baseOrigin } = resolveWebAuthnContext(req);
   const { code, state, error: oauthErr } = req.query;
 
+  if (provider !== 'google') {
+    return res.status(400).json({ error: `Unsupported OAuth provider '${provider}'.` });
+  }
+
   if (oauthErr || !code || !state) {
     return res.redirect(`${baseOrigin}/?auth_error=${encodeURIComponent(String(oauthErr || 'missing_code'))}`);
   }
@@ -1239,64 +1225,29 @@ router.get('/auth/oauth/:provider/callback', async (req, res) => {
     const returnTo = meta.returnTo || '/';
     const callbackUrl = meta.callbackUrl || `${redirectOrigin}/api/auth/oauth/${provider}/callback`;
 
-    let profile = null;
-    if (provider === 'google') {
-      const tokenResp = await axios.post(
-        'https://oauth2.googleapis.com/token',
-        new URLSearchParams({
-          code: String(code),
-          client_id: config.auth.google.clientId,
-          client_secret: config.auth.google.clientSecret,
-          redirect_uri: callbackUrl,
-          grant_type: 'authorization_code',
-        }).toString(),
-        { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 10000 }
-      );
-      const accessToken = tokenResp.data?.access_token;
-      const userInfoResp = await axios.get('https://www.googleapis.com/oauth2/v3/userinfo', {
-        headers: { Authorization: `Bearer ${accessToken}` },
-        timeout: 8000,
-      });
-      profile = {
-        providerAccountId: userInfoResp.data?.sub,
-        email: userInfoResp.data?.email,
-        emailVerified: userInfoResp.data?.email_verified === true,
-        displayName: userInfoResp.data?.name || userInfoResp.data?.given_name,
-        avatarUrl: userInfoResp.data?.picture,
-      };
-    } else if (provider === 'github') {
-      const tokenResp = await axios.post(
-        'https://github.com/login/oauth/access_token',
-        {
-          client_id: config.auth.github.clientId,
-          client_secret: config.auth.github.clientSecret,
-          code: String(code),
-          redirect_uri: callbackUrl,
-        },
-        { headers: { Accept: 'application/json' }, timeout: 10000 }
-      );
-      const accessToken = tokenResp.data?.access_token;
-      const ghHeaders = {
-        Authorization: `Bearer ${accessToken}`,
-        'User-Agent': 'SyncTone-OAuth',
-        Accept: 'application/vnd.github+json',
-      };
-      const [userResp, emailsResp] = await Promise.all([
-        axios.get('https://api.github.com/user', { headers: ghHeaders, timeout: 8000 }),
-        axios.get('https://api.github.com/user/emails', { headers: ghHeaders, timeout: 8000 }),
-      ]);
-      const primaryEmailObj =
-        (Array.isArray(emailsResp.data) && emailsResp.data.find((e) => e.primary && e.verified)) ||
-        (Array.isArray(emailsResp.data) && emailsResp.data.find((e) => e.verified)) ||
-        null;
-      profile = {
-        providerAccountId: userResp.data?.id,
-        email: primaryEmailObj?.email || userResp.data?.email,
-        emailVerified: Boolean(primaryEmailObj?.verified),
-        displayName: userResp.data?.login || userResp.data?.name,
-        avatarUrl: userResp.data?.avatar_url,
-      };
-    }
+    const tokenResp = await axios.post(
+      'https://oauth2.googleapis.com/token',
+      new URLSearchParams({
+        code: String(code),
+        client_id: config.auth.google.clientId,
+        client_secret: config.auth.google.clientSecret,
+        redirect_uri: callbackUrl,
+        grant_type: 'authorization_code',
+      }).toString(),
+      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, timeout: 10000 }
+    );
+    const accessToken = tokenResp.data?.access_token;
+    const userInfoResp = await axios.get('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      timeout: 8000,
+    });
+    const profile = {
+      providerAccountId: userInfoResp.data?.sub,
+      email: userInfoResp.data?.email,
+      emailVerified: userInfoResp.data?.email_verified === true,
+      displayName: userInfoResp.data?.name || userInfoResp.data?.given_name,
+      avatarUrl: userInfoResp.data?.picture,
+    };
 
     if (!profile || !profile.providerAccountId || !profile.email) {
       return res.redirect(`${redirectOrigin}/?auth_error=${provider}_no_verified_email`);

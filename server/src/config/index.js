@@ -147,7 +147,7 @@ const config = {
     publicCoversUrl: (process.env.STORAGE_PUBLIC_COVERS_URL || '').replace(/\/$/, ''),
   },
 
-  // Multi-method Authentication (WebAuthn Passkeys + Google/GitHub OAuth + Neon Auth)
+  // Multi-method Authentication (WebAuthn Passkeys + Google OAuth + Neon Auth)
   auth: {
     rpName: process.env.WEBAUTHN_RP_NAME || 'SyncTone Audio Studio',
     rpId: process.env.WEBAUTHN_RP_ID || undefined,
@@ -163,11 +163,6 @@ const config = {
       clientId: process.env.GOOGLE_CLIENT_ID || '',
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
       redirectUri: process.env.GOOGLE_REDIRECT_URI || '',
-    },
-    github: {
-      clientId: process.env.GITHUB_CLIENT_ID || '',
-      clientSecret: process.env.GITHUB_CLIENT_SECRET || '',
-      redirectUri: process.env.GITHUB_REDIRECT_URI || '',
     },
   },
 
