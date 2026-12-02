@@ -48,6 +48,7 @@ async function runTests() {
   const createdUsers = [];
   let novelAId = null;
   let novelBId = null;
+  let readerNovelId = null;
 
   try {
     console.log('\n▶ [Issue 1] Testing Chapter Ingestion Auth, Spoof Removal & Ownership...');
@@ -95,13 +96,36 @@ async function runTests() {
       `Unauthenticated /upload must return 401, got ${spoofUploadRes.status}`
     );
 
-    // 1.3 Reader role MUST return 403
+    // 1.3 Non-owner reader MUST return 403 on writerA's novel, while reader owns community uploads (PR #17)
     const readerIngestRes = await axios.post(
       `${baseUrl}/novels/${novelAId}/chapters`,
       { title: 'Reader Ch', text: 'Reader text content.' },
       { headers: { Cookie: cookieReader }, validateStatus: () => true }
     );
-    assert.strictEqual(readerIngestRes.status, 403, `Reader ingestion must return 403, got ${readerIngestRes.status}`);
+    assert.strictEqual(readerIngestRes.status, 403, `Non-owner reader ingestion must return 403, got ${readerIngestRes.status}`);
+
+    const readerVerifiedNovelRes = await axios.post(
+      `${baseUrl}/novels`,
+      { title: `Reader Verified Attempt ${ts}`, channel: 'verified' },
+      { headers: { Cookie: cookieReader }, validateStatus: () => true }
+    );
+    assert.strictEqual(readerVerifiedNovelRes.status, 403, `Reader verified novel creation must return 403, got ${readerVerifiedNovelRes.status}`);
+
+    const readerOwnNovelRes = await axios.post(
+      `${baseUrl}/novels`,
+      { title: `Reader Community Novel ${ts}`, synopsis: 'Reader own upload', channel: 'community' },
+      { headers: { Cookie: cookieReader }, validateStatus: () => true }
+    );
+    assert.strictEqual(readerOwnNovelRes.status, 201, `Reader community novel creation must return 201, got ${readerOwnNovelRes.status}`);
+    readerNovelId = readerOwnNovelRes.data?.id || readerOwnNovelRes.data?.novel?.id;
+    assert.ok(readerNovelId, 'Reader created novel id must be returned');
+
+    const readerOwnIngestRes = await axios.post(
+      `${baseUrl}/novels/${readerNovelId}/chapters`,
+      { title: 'Reader Own Ch 1', text: '"I can upload my own stories," said Reader.' },
+      { headers: { Cookie: cookieReader }, validateStatus: () => true }
+    );
+    assert.strictEqual(readerOwnIngestRes.status, 201, `Reader own-novel ingestion must return 201, got ${readerOwnIngestRes.status}`);
 
     // 1.4 Authenticated writerB (non-owner) MUST return 403 on writerA's novel
     const crossWriterRes = await axios.post(
@@ -223,13 +247,13 @@ async function runTests() {
     );
     assert.strictEqual(vaUnauth.status, 401, `Unauthenticated /voices/assign must return 401, got ${vaUnauth.status}`);
 
-    // 2.2 POST /api/voices/assign: reader -> 403
+    // 2.2 POST /api/voices/assign: non-owner reader on writerA's novel -> 403
     const vaReader = await axios.post(
       `${baseUrl}/voices/assign`,
       { character_id: charAId, new_voice_id: 'en-US-GuyNeural', chapter_id: chapterAId },
       { headers: { Cookie: cookieReader }, validateStatus: () => true }
     );
-    assert.strictEqual(vaReader.status, 403, `Reader /voices/assign must return 403, got ${vaReader.status}`);
+    assert.strictEqual(vaReader.status, 403, `Non-owner reader /voices/assign must return 403, got ${vaReader.status}`);
 
     // 2.3 POST /api/voices/assign: writerB modifying writerA's chapter/character -> 403
     const vaCrossWriter = await axios.post(
@@ -536,6 +560,10 @@ async function runTests() {
 
     console.log('  ✔ Issue 4 production JWT_SECRET checks passed!');
   } finally {
+    if (readerNovelId) {
+      await Chapter.deleteMany({ novel_id: readerNovelId }).catch(() => {});
+      await pool.query('DELETE FROM novels WHERE id = $1', [readerNovelId]).catch(() => {});
+    }
     if (novelBId) {
       await Chapter.deleteMany({ novel_id: novelBId }).catch(() => {});
       await pool.query('DELETE FROM novels WHERE id = $1', [novelBId]).catch(() => {});

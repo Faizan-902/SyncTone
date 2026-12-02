@@ -1,6 +1,11 @@
 import { chromium } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const REPO_ROOT = path.resolve(__dirname, '../..');
 
 const COVERS = [
   {
@@ -618,8 +623,8 @@ async function generateAllCovers() {
   const page = await browser.newPage({ viewport: { width: 600, height: 900 } });
 
   const targetDirs = [
-    '/Users/mohdfaizankhan/SyncTone-/novel-audio-synthesizer/output/covers',
-    '/Users/mohdfaizankhan/SyncTone-/novel-audio-synthesizer/frontend/public/covers',
+    path.join(REPO_ROOT, 'server', 'output', 'covers'),
+    path.join(REPO_ROOT, 'client', 'public', 'covers'),
   ];
 
   targetDirs.forEach((d) => {
