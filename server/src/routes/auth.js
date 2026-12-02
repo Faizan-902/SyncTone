@@ -16,8 +16,14 @@ const { authLimiter } = require('../middleware/rateLimiter');
 const router = Router();
 
 const ALLOWED_ROLES = ['reader', 'writer', 'admin'];
+const MAX_PASSWORD_LENGTH = 128;
 const DUMMY_BCRYPT_HASH = '$2a$06$3tytcF1XihQG2zITIeMbtemxngvfuTjVCkLiKJ2UHWxVeuPlg5EX2';
 const COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+function sanitizeDisplayName(value) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[\u0000-\u001F\u007F<>]/g, '').trim();
+}
 
 // Cache Neon Auth JWKS public keys briefly in memory
 let neonJwksCache = { keys: [], fetchedAt: 0 };
@@ -44,7 +50,7 @@ function issueSessionCookie(res, user) {
     ...(user.avatar_url ? { avatar_url: user.avatar_url } : {}),
   };
 
-  const token = jwt.sign(userPayload, config.jwtSecret, { expiresIn: '7d' });
+  const token = jwt.sign(userPayload, config.jwtSecret, { algorithm: 'HS256', expiresIn: '7d' });
 
   res.cookie('token', token, {
     ...getCookieSettings(),
@@ -289,7 +295,8 @@ router.post('/auth/register', authLimiter, async (req, res) => {
   try {
     const { username, email, password, role = 'reader' } = req.body || {};
 
-    if (!username || typeof username !== 'string' || username.trim().length < 3 || username.trim().length > 50) {
+    const cleanUsername = sanitizeDisplayName(username);
+    if (!cleanUsername || cleanUsername.length < 3 || cleanUsername.length > 50) {
       return res.status(400).json({
         error: 'Invalid username. Must be a string between 3 and 50 characters.',
       });
@@ -301,9 +308,9 @@ router.post('/auth/register', authLimiter, async (req, res) => {
       });
     }
 
-    if (!password || typeof password !== 'string' || password.length < 6) {
+    if (!password || typeof password !== 'string' || password.length < 6 || password.length > MAX_PASSWORD_LENGTH) {
       return res.status(400).json({
-        error: 'Password must be at least 6 characters long.',
+        error: `Password must be between 6 and ${MAX_PASSWORD_LENGTH} characters long.`,
       });
     }
 
@@ -334,7 +341,7 @@ router.post('/auth/register', authLimiter, async (req, res) => {
     `;
 
     const result = await pool.query(query, [
-      username.trim(),
+      cleanUsername,
       email.toLowerCase().trim(),
       password,
       normalizedRole,
@@ -375,6 +382,9 @@ router.post('/auth/login', authLimiter, async (req, res) => {
 
     if (!email || typeof email !== 'string' || !password || typeof password !== 'string') {
       return res.status(400).json({ error: 'Valid email and password strings are required.' });
+    }
+    if (email.trim().length > 255 || password.length > MAX_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: `Password must not exceed ${MAX_PASSWORD_LENGTH} characters.` });
     }
 
     const query = `
@@ -1343,7 +1353,7 @@ router.patch('/auth/profile', authenticateUser, async (req, res) => {
       if (typeof body.username !== 'string') {
         return res.status(400).json({ error: 'Invalid username. Must be a string between 3 and 50 characters.' });
       }
-      const cleaned = body.username.replace(/[\u0000-\u001F\u007F]/g, '').trim();
+      const cleaned = sanitizeDisplayName(body.username);
       if (cleaned.length < 3 || cleaned.length > 50) {
         return res.status(400).json({ error: 'Username must be between 3 and 50 characters.' });
       }
@@ -1399,8 +1409,11 @@ router.post('/auth/password', authLimiter, authenticateUser, async (req, res) =>
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
     const { currentPassword, newPassword } = body;
 
-    if (typeof newPassword !== 'string' || newPassword.length < 6 || newPassword.length > 200) {
-      return res.status(400).json({ error: 'New password must be between 6 and 200 characters.' });
+    if (typeof newPassword !== 'string' || newPassword.length < 6 || newPassword.length > MAX_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: `New password must be between 6 and ${MAX_PASSWORD_LENGTH} characters.` });
+    }
+    if (typeof currentPassword === 'string' && currentPassword.length > MAX_PASSWORD_LENGTH) {
+      return res.status(400).json({ error: `Current password must not exceed ${MAX_PASSWORD_LENGTH} characters.` });
     }
 
     const checkRes = await pool.query(

@@ -20,7 +20,7 @@ function authenticateUser(req, res, next) {
   }
 
   try {
-    const decoded = jwt.verify(token, config.jwtSecret);
+    const decoded = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
     req.user = decoded;
     return next();
   } catch (err) {
@@ -36,7 +36,7 @@ function optionalAuth(req, _res, next) {
 
   if (token) {
     try {
-      req.user = jwt.verify(token, config.jwtSecret);
+      req.user = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
     } catch (_err) {
       // Ignored for optional auth
     }
