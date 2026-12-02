@@ -4,6 +4,7 @@ const { ttsEngine, VALID_KOKORO_VOICES } = require('../engine/ttsEngine');
 const { BEST_HD_VOICES, CURATED_CHARACTER_VOICES } = require('../engine/curatedBestVoices');
 const { audioStitcher } = require('../engine/audioStitcher');
 const { authenticateUser, requireRole } = require('../middleware/auth');
+const { ttsLimiter } = require('../middleware/rateLimiter');
 const { parseByteRange } = require('../services/storageService');
 
 const router = Router();
@@ -270,8 +271,8 @@ async function handleSpeak(req, res) {
 }
 
 // GET & POST /api/voices/speak (On-demand preview synthesis)
-router.get('/voices/speak', handleSpeak);
-router.post('/voices/speak', handleSpeak);
+router.get('/voices/speak', ttsLimiter, handleSpeak);
+router.post('/voices/speak', ttsLimiter, handleSpeak);
 
 // GET /api/voices
 router.get('/voices', (_req, res) => {

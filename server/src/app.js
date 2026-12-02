@@ -12,6 +12,7 @@ const swiftRouter = require('./routes/swift');
 const playbackRouter = require('./routes/playback');
 const { config } = require('./config');
 const { storageService, pipeStreamSafe } = require('./services/storageService');
+const { globalApiLimiter } = require('./middleware/rateLimiter');
 
 function isAllowedCorsOrigin(origin) {
   if (!origin) return true;
@@ -116,6 +117,7 @@ function createApp() {
   });
 
   // API Routes
+  app.use('/api', globalApiLimiter);
   app.use('/api', authRouter);
   app.use('/api', novelsRouter);
   app.use('/api', chaptersRouter);

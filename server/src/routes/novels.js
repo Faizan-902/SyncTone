@@ -11,6 +11,7 @@ const { parseChapter } = require('../engine/textParser');
 const { voiceProfiler } = require('../engine/voiceProfiler');
 const { parseUploadedManuscript } = require('../engine/parsers');
 const { authenticateUser, requireRole } = require('../middleware/auth');
+const { uploadParseLimiter } = require('../middleware/rateLimiter');
 const { config } = require('../config');
 const { storageService } = require('../services/storageService');
 const statusRouter = require('./status');
@@ -101,7 +102,7 @@ router.get('/novels', async (req, res) => {
  * Supports both multipart/form-data ("file") and JSON ({ file_name, file_base64 }).
  * No authentication required to preview/parse within the upload modal.
  */
-router.post('/novels/parse-file', upload.single('file'), async (req, res) => {
+router.post('/novels/parse-file', uploadParseLimiter, upload.single('file'), async (req, res) => {
   let tmpPath = null;
   let shouldUnlink = false;
   if (activeParseJobs >= MAX_CONCURRENT_PARSE_JOBS) {
@@ -233,7 +234,7 @@ router.post('/novels/parse-file', upload.single('file'), async (req, res) => {
  */
 const ALLOWED_IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
 
-router.post('/novels/upload-asset', authenticateUser, upload.single('file'), async (req, res) => {
+router.post('/novels/upload-asset', uploadParseLimiter, authenticateUser, upload.single('file'), async (req, res) => {
   const uploadedTmpPath = req.file?.path || null;
   try {
     const coversDirs = Array.from(
@@ -309,7 +310,7 @@ router.post('/novels/upload-asset', authenticateUser, upload.single('file'), asy
  * Inserts a new novel using specified fields: title, synopsis, channel, added_by
  * If `chapters` array is provided, automatically ingests up to 50 chapters into PostgreSQL & MongoDB!
  */
-router.post('/novels', authenticateUser, async (req, res) => {
+router.post('/novels', uploadParseLimiter, authenticateUser, async (req, res) => {
   try {
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
     const {

@@ -11,6 +11,7 @@ const {
 const { pool, ensureAuthSchemaTables } = require('../db');
 const { config } = require('../config');
 const { authenticateUser, optionalAuth } = require('../middleware/auth');
+const { authLimiter } = require('../middleware/rateLimiter');
 
 const router = Router();
 
@@ -284,7 +285,7 @@ router.get('/auth/providers', (_req, res) => {
  * POST /api/auth/register
  * Validates input, hashes password via pgcrypto, inserts user, and immediately issues JWT session cookie.
  */
-router.post('/auth/register', async (req, res) => {
+router.post('/auth/register', authLimiter, async (req, res) => {
   try {
     const { username, email, password, role = 'reader' } = req.body || {};
 
@@ -368,7 +369,7 @@ router.post('/auth/register', async (req, res) => {
  * POST /api/auth/login
  * Validates email/password against PostgreSQL and issues JWT cookie.
  */
-router.post('/auth/login', async (req, res) => {
+router.post('/auth/login', authLimiter, async (req, res) => {
   try {
     const { email, password } = req.body && typeof req.body === 'object' ? req.body : {};
 
@@ -417,7 +418,7 @@ router.post('/auth/login', async (req, res) => {
  * POST /api/auth/passkey/register-options
  * Starts a WebAuthn Passkey registration ceremony (for new passwordless signup OR adding a passkey to an authenticated user).
  */
-router.post('/auth/passkey/register-options', optionalAuth, async (req, res) => {
+router.post('/auth/passkey/register-options', authLimiter, optionalAuth, async (req, res) => {
   try {
     await ensureAuthSchemaTables(pool);
     const { rpName, rpId } = resolveWebAuthnContext(req);
@@ -544,7 +545,7 @@ router.post('/auth/passkey/register-options', optionalAuth, async (req, res) => 
  * POST /api/auth/passkey/register-verify
  * Verifies WebAuthn registration attestation, persists passkey credential, and issues JWT cookie.
  */
-router.post('/auth/passkey/register-verify', optionalAuth, async (req, res) => {
+router.post('/auth/passkey/register-verify', authLimiter, optionalAuth, async (req, res) => {
   try {
     await ensureAuthSchemaTables(pool);
     const { rpId: defaultRpId, expectedOrigins } = resolveWebAuthnContext(req);
@@ -650,7 +651,7 @@ router.post('/auth/passkey/register-verify', optionalAuth, async (req, res) => {
  * POST /api/auth/passkey/login-options
  * Creates a WebAuthn authentication challenge (supports optional email hint or discoverable passkeys).
  */
-router.post('/auth/passkey/login-options', async (req, res) => {
+router.post('/auth/passkey/login-options', authLimiter, async (req, res) => {
   try {
     await ensureAuthSchemaTables(pool);
     const { rpId } = resolveWebAuthnContext(req);
@@ -700,7 +701,7 @@ router.post('/auth/passkey/login-options', async (req, res) => {
  * POST /api/auth/passkey/login-verify
  * Verifies WebAuthn assertion, updates signature counter, and issues JWT cookie.
  */
-router.post('/auth/passkey/login-verify', async (req, res) => {
+router.post('/auth/passkey/login-verify', authLimiter, async (req, res) => {
   try {
     await ensureAuthSchemaTables(pool);
     const { rpId: defaultRpId, expectedOrigins } = resolveWebAuthnContext(req);
@@ -854,7 +855,7 @@ function isSafeReturnOrigin(candidate) {
  * GET /api/auth/oauth/:provider/start
  * Initiates OAuth 2.0 login flow for Google (direct or via server-side Neon Auth redirect).
  */
-router.get('/auth/oauth/:provider/start', async (req, res) => {
+router.get('/auth/oauth/:provider/start', authLimiter, async (req, res) => {
   const provider = String(req.params.provider || '').toLowerCase();
   const { baseOrigin } = resolveWebAuthnContext(req);
   const requestedOrigin = typeof req.query.origin === 'string' ? req.query.origin.replace(/\/$/, '') : '';
@@ -1190,7 +1191,7 @@ router.get('/auth/oauth/:provider/callback', async (req, res) => {
  * POST /api/auth/oauth/neon-session
  * Bridges a verified Neon Managed Auth JWT into a SyncTone PostgreSQL user + HTTP-only JWT cookie.
  */
-router.post('/auth/oauth/neon-session', async (req, res) => {
+router.post('/auth/oauth/neon-session', authLimiter, async (req, res) => {
   try {
     await ensureAuthSchemaTables(pool);
     const { token: neonJwt, provider = 'google' } = req.body || {};
@@ -1393,7 +1394,7 @@ router.patch('/auth/profile', authenticateUser, async (req, res) => {
  * POST /api/auth/password
  * Changes an existing password (verifying currentPassword) or sets an initial password for OAuth/Passkey accounts.
  */
-router.post('/auth/password', authenticateUser, async (req, res) => {
+router.post('/auth/password', authLimiter, authenticateUser, async (req, res) => {
   try {
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
     const { currentPassword, newPassword } = body;
