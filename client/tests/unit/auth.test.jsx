@@ -171,5 +171,24 @@ describe('Milestone 1 — API Client & Cookie Authentication', () => {
       fireEvent.click(screen.getByRole('button', { name: /close/i }));
       expect(handleClose).toHaveBeenCalledTimes(1);
     });
+
+    it('removes GitHub auth UI and retains Google, Email/Password, and Reader upload signup option', async () => {
+      vi.spyOn(api.auth, 'me').mockResolvedValue({ user: null });
+
+      render(
+        <AuthProvider>
+          <AuthModal isOpen={true} onClose={vi.fn()} initialMode="login" />
+        </AuthProvider>
+      );
+
+      expect(screen.getByRole('button', { name: /Continue with Google/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Sign In to SyncTone/i })).toBeInTheDocument();
+      expect(screen.queryByText(/github/i)).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Create Account' }));
+      expect(
+        screen.getByRole('option', { name: /Reader \(Listen, Read & Upload Own Novels\)/i })
+      ).toBeInTheDocument();
+    });
   });
 });
