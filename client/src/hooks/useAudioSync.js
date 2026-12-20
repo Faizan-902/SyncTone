@@ -322,6 +322,7 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
     if (secondaryAudioRef.current) {
       try {
         const sec = secondaryAudioRef.current;
+        sec.onloadedmetadata = null;
         sec.onended = null;
         sec.onerror = null;
         sec.ontimeupdate = null;
@@ -393,7 +394,7 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
 
   // Speak segment with Web Speech Synthesis (distinct British/English voices & pitch per character)
   const speakWithSpeechSynthesis = useCallback(
-    (entry, targetSegId, myGen) => {
+    (entry, targetSegId, myGen, startFraction = 0) => {
       if (
         typeof window === 'undefined' ||
         !window.speechSynthesis ||
@@ -413,7 +414,11 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
         return;
       }
 
-      const utterance = new SpeechSynthesisUtterance(cleanText);
+      let startChar = Math.min(cleanText.length - 1, Math.floor(startFraction * cleanText.length));
+      while (startChar > 0 && /\S/.test(cleanText[startChar]) && /\S/.test(cleanText[startChar - 1])) {
+        startChar--;
+      }
+      const utterance = new SpeechSynthesisUtterance(cleanText.slice(startChar));
       activeUtteranceRef.current = utterance;
 
       const voices = window.speechSynthesis.getVoices() || [];
@@ -487,7 +492,7 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
         lastBoundaryAtMs = Date.now();
         const denom = cleanText.length || rawText.length;
         if (typeof e.charIndex === 'number' && denom > 0) {
-          const prog = Math.min(1, Math.max(0, e.charIndex / denom));
+          const prog = Math.min(1, Math.max(0, (startChar + e.charIndex) / denom));
           setSegmentProgress(prog);
           const segDuration = Math.max(200, (entry.end_ms || 0) - (entry.start_ms || 0));
           const estMs = Math.round((entry.start_ms || 0) + prog * segDuration);
@@ -508,7 +513,7 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
         const now = Date.now();
         if (now - lastBoundaryAtMs > 400) {
           const elapsedSec = (now - startTimeMs) / 1000;
-          const prog = Math.min(0.98, Math.max(0, elapsedSec / estDurationSec));
+          const prog = Math.min(0.98, startChar / cleanText.length + elapsedSec / estDurationSec);
           setSegmentProgress(prog);
           const segDuration = Math.max(200, (entry.end_ms || 0) - (entry.start_ms || 0));
           const estMs = Math.round((entry.start_ms || 0) + prog * segDuration);
@@ -518,16 +523,16 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
       speechFallbackTimerRef.current = timerId;
 
       utterance.onend = () => {
-        clearFallbackTimer();
         if (myGen !== speechGenRef.current || speechCancelledRef.current) return;
+        clearFallbackTimer();
         setSegmentProgress(1.0);
         setCurrentTimeMs(entry.end_ms || entry.start_ms || 0);
         advanceToNextSegment(targetSegId);
       };
 
       utterance.onerror = () => {
-        clearFallbackTimer();
         if (myGen !== speechGenRef.current || speechCancelledRef.current) return;
+        clearFallbackTimer();
         advanceToNextSegment(targetSegId);
       };
 
@@ -694,7 +699,7 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
 
   // Main speech dispatcher: plays cached/live /api/voices/speak + lookahead prefetch -> falls back to speechSynthesis
   const speakActiveSegment = useCallback(
-    (targetSegId, _startFraction = 0) => {
+    (targetSegId, startFraction = 0) => {
       stopSpeech();
       speechCancelledRef.current = false;
       const myGen = ++speechGenRef.current;
@@ -726,7 +731,7 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
         typeof window.speechSynthesis.getVoices === 'function' &&
         window.speechSynthesis.getVoices().length > 0;
       if (isBrowserEnv && currentEngine === 'machine-tts' && hasDeviceVoices) {
-        speakWithSpeechSynthesis(effectiveEntry, targetSegId, myGen);
+        speakWithSpeechSynthesis(effectiveEntry, targetSegId, myGen, startFraction);
         return;
       }
 
@@ -741,6 +746,11 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
 
         const cachedBlobUrl = segmentBlobCacheRef.current.get(speakUrl);
         const secAudio = secondaryAudioRef.current;
+        secAudio.onloadedmetadata = () => {
+          if (myGen === speechGenRef.current && startFraction > 0 && Number.isFinite(secAudio.duration)) {
+            secAudio.currentTime = startFraction * secAudio.duration;
+          }
+        };
         secAudio.src = cachedBlobUrl || speakUrl;
         secAudio.playbackRate = playbackRateRef.current || 1.0;
         secAudio.volume = volumeRef.current;
@@ -798,7 +808,7 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
           cancelSecRaf();
           if (myGen !== speechGenRef.current || speechCancelledRef.current) return;
           // Fallback to client synthesis for this utterance as a true offline fallback
-          speakWithSpeechSynthesis(effectiveEntry, targetSegId, myGen);
+          speakWithSpeechSynthesis(effectiveEntry, targetSegId, myGen, startFraction);
         };
 
         secAudio.ontimeupdate = () => {
@@ -828,13 +838,13 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
             .catch(() => {
               cancelSecRaf();
               if (myGen !== speechGenRef.current || speechCancelledRef.current) return;
-              speakWithSpeechSynthesis(effectiveEntry, targetSegId, myGen);
+              speakWithSpeechSynthesis(effectiveEntry, targetSegId, myGen, startFraction);
             });
         } else {
           startSecRaf();
         }
       } else {
-        speakWithSpeechSynthesis(effectiveEntry, targetSegId, myGen);
+        speakWithSpeechSynthesis(effectiveEntry, targetSegId, myGen, startFraction);
       }
     },
     [
@@ -1062,6 +1072,7 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
       setCurrentTimeMs(targetMs);
 
       // Compute progress
+      let seekFraction = 0;
       if (segId !== -1) {
         const entry = timeline.find(
           (t) => (t.segment_id !== undefined ? t.segment_id : t.order) === segId
@@ -1071,9 +1082,11 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
             1,
             Math.max(0, (targetMs - entry.start_ms) / (entry.end_ms - entry.start_ms))
           );
-          setSegmentProgress(prog);
+          seekFraction = prog;
         }
       }
+      segmentProgressRef.current = seekFraction;
+      setSegmentProgress(seekFraction);
 
       if (shouldPlay) {
         setIsPlaying(true);
@@ -1085,7 +1098,7 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
           }
           if (segId !== -1) {
             stopSpeech();
-            speakActiveSegment(segId, 0);
+            speakActiveSegment(segId, seekFraction);
           }
         } else {
           stopSpeech();
