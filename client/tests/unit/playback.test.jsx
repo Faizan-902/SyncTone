@@ -55,6 +55,21 @@ describe('Milestone 5 — Playback Resume & Progress Persistence', () => {
     expect(result.current.resumedAtMs).toBe(6500);
   });
 
+  it('restores the saved TTS position when the timeline loads during the progress request', async () => {
+    let resolveProgress;
+    const request = new Promise(resolve => { resolveProgress = resolve; });
+    const getProgress = vi.spyOn(api.playback, 'getProgress').mockReturnValue(request);
+    const audioSync = { playbackMode: 'tts', seekToTimeMs: vi.fn() };
+    const { rerender } = renderHook(
+      ({ timeline }) => usePlaybackProgress({ novelId: NOVEL_ID, chapterId: CHAPTER_ID, user: USER, audioSync, timeline }),
+      { initialProps: { timeline: [] } }
+    );
+    rerender({ timeline: MOCK_TIMELINE });
+    await act(async () => resolveProgress({ progress: { chapter_id: CHAPTER_ID, position_ms: 6500 } }));
+    expect(getProgress).toHaveBeenCalledTimes(1);
+    expect(audioSync.seekToTimeMs).toHaveBeenCalledWith(6500, false);
+  });
+
   it('gracefully handles 404 for first-time playback without crashing', async () => {
     vi.spyOn(api.playback, 'getProgress').mockRejectedValue(new ApiError('Not found', 404));
 

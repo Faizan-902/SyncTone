@@ -17,6 +17,8 @@ export function usePlaybackProgress({
   const lastSavedTimeRef = useRef(0);
   const hasAttemptedResumeRef = useRef(false);
   const pendingResumeMsRef = useRef(null);
+  const timelineLengthRef = useRef(timeline.length);
+  timelineLengthRef.current = timeline.length;
 
   const audioSyncRef = useRef(audioSync);
   audioSyncRef.current = audioSync;
@@ -30,8 +32,11 @@ export function usePlaybackProgress({
   useEffect(() => {
     hasAttemptedResumeRef.current = false;
     pendingResumeMsRef.current = null;
+    lastSavedPositionMsRef.current = 0;
+    lastSavedTimeRef.current = 0;
+    wasPlayingRef.current = Boolean(audioSyncRef.current?.isPlaying);
     setResumedAtMs(null);
-  }, [novelId, chapterId]);
+  }, [novelId, chapterId, user?.id]);
 
   // 1. Save progress helper with throttling and duplicate write guards
   const saveCurrentProgress = useCallback(
@@ -86,7 +91,7 @@ export function usePlaybackProgress({
 
   // 2. Resume progress on chapter open
   useEffect(() => {
-    if (!isValidNovel || !isValidChapter || !isAuthenticated || hasAttemptedResumeRef.current) {
+    if (!isValidNovel || !isValidChapter || !isAuthenticated) {
       return;
     }
 
@@ -104,7 +109,7 @@ export function usePlaybackProgress({
 
           const canSeekNow =
             audioSyncRef.current?.playbackMode === 'tts'
-              ? timeline.length > 0
+              ? timelineLengthRef.current > 0
               : Boolean(audioSyncRef.current?.audioRef?.current);
           if (canSeekNow) {
             audioSyncRef.current?.seekToTimeMs(prog.position_ms, false);
@@ -126,7 +131,7 @@ export function usePlaybackProgress({
     return () => {
       isMounted = false;
     };
-  }, [isValidNovel, isValidChapter, isAuthenticated, novelId, chapterId, user?.id, timeline.length]);
+  }, [isValidNovel, isValidChapter, isAuthenticated, novelId, chapterId, user?.id]);
 
   // Apply pending deferred seek as soon as the audio element or TTS timeline is ready
   useEffect(() => {
