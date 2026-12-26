@@ -107,8 +107,23 @@ async function request(endpoint, options = {}) {
   let lastError;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (config.signal?.aborted) {
+      throw config.signal.reason || new DOMException('The operation was aborted.', 'AbortError');
+    }
     if (attempt > 0) {
-      await new Promise(r => setTimeout(r, attempt * 1000));
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => {
+          cleanup();
+          resolve();
+        }, attempt * 1000);
+        const onAbort = () => {
+          clearTimeout(timer);
+          cleanup();
+          reject(config.signal.reason || new DOMException('The operation was aborted.', 'AbortError'));
+        };
+        const cleanup = () => config.signal?.removeEventListener?.('abort', onAbort);
+        config.signal?.addEventListener?.('abort', onAbort, { once: true });
+      });
     }
 
     try {
@@ -220,7 +235,7 @@ export const api = {
         ...reqOpts,
       });
     },
-    get: (id) => api.get(`/novels/${id}`),
+    get: (id, opts) => api.get(`/novels/${id}`, opts),
     create: async (novelData) => {
       const res = await api.post('/novels', novelData);
       clearNovelCatalogCache();

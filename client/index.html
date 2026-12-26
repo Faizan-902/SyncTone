@@ -22,35 +22,7 @@
       })();
     </script>
 
-    <!-- Clear Stale Service Workers & Precache Entries so Latest Deployment Always Serves Fresh Assets -->
-    <script>
-      (function() {
-        try {
-          if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistrations().then(function(regs) {
-              regs.forEach(function(r) { r.unregister(); });
-            });
-          }
-          if (typeof caches !== 'undefined' && caches.keys) {
-            caches.keys().then(function(keys) {
-              keys.forEach(function(k) {
-                if (/workbox|precache|sw/i.test(k)) {
-                  caches.delete(k);
-                }
-              });
-            });
-          }
-        } catch (e) {}
-      })();
-    </script>
-
-    <!-- Google Fonts: JetBrains Mono (Code/Metadata) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <!-- Fonts self-hosted via @fontsource-variable/* imports in src/index.css -->
   </head>
   <body class="min-h-screen font-sans antialiased selection:bg-[var(--accent)] selection:text-[var(--on-accent)]">
     <div id="root"></div>

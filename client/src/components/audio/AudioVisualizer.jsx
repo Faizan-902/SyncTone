@@ -158,7 +158,11 @@ export default function AudioVisualizer({
         ctx.fill();
       }
 
-      animFrameRef.current = requestAnimationFrame(render);
+      if (isPlaying || isBuffering) {
+        animFrameRef.current = requestAnimationFrame(render);
+      } else {
+        animFrameRef.current = null;
+      }
     };
 
     render();

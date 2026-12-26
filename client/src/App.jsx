@@ -14,8 +14,6 @@ import { api, resolveMediaUrl, clearNovelCatalogCache } from '@/services/api';
 import SidebarNav from '@/components/layout/SidebarNav';
 import TopHeader from '@/components/layout/TopHeader';
 import NovelCatalog from '@/components/catalog/NovelCatalog';
-import UploadView from '@/components/studio/UploadView';
-import VoicesView from '@/components/studio/VoicesView';
 import ErrorBoundary from '@/components/layout/ErrorBoundary';
 import { IconClock, IconX } from '@/components/layout/icons';
 import { executeViewTransition } from '@/tokens/motion';
@@ -38,6 +36,8 @@ const NovelDetails = lazyWithRetry(() => import('@/components/catalog/NovelDetai
 const ReaderView = lazyWithRetry(() => import('@/components/reader/ReaderView'));
 const ProfileView = lazyWithRetry(() => import('@/components/auth/ProfileView'));
 const AdminView = lazyWithRetry(() => import('@/components/auth/AdminView'));
+const UploadView = lazyWithRetry(() => import('@/components/studio/UploadView'));
+const VoicesView = lazyWithRetry(() => import('@/components/studio/VoicesView'));
 const AudioPlayer = lazyWithRetry(() => import('@/components/audio/AudioPlayer'));
 const SynthesisProgressBar = lazyWithRetry(() => import('@/components/audio/SynthesisProgressBar'));
 
@@ -309,6 +309,9 @@ function AppContent() {
         audioSyncRef.current.pause();
       }
     }
+    if (typeof document !== 'undefined') {
+      document.body.classList.toggle('reader-route-active', view === 'reader');
+    }
   }, [view, showRoster]);
 
   // Sync routeNovelId with selectedNovelId
@@ -489,6 +492,9 @@ function AppContent() {
     setChapterError(null);
     setChapterSegments(EMPTY_ARRAY);
     setChapterManifest(null);
+    if (novel?.id && novel.id !== currentNovelRef.current?.id) {
+      setNovelChapters(EMPTY_ARRAY);
+    }
 
     try {
       let resolvedCharacters = Array.isArray(novel?.characters) ? novel.characters : null;
@@ -779,31 +785,40 @@ function AppContent() {
   // Trigger re-synthesis of chapter
   const handleSynthesizeCurrentChapter = async () => {
     if (!currentChapter?.id) return;
+    const reqId = loadChapterRequestIdRef.current;
+    const targetChapterId = currentChapter.id;
     try {
-      if (chapterSegments.length === 0) {
-        const parsedRes = await api.chapters.parse(currentChapter.id);
+      let activeSegments = chapterSegments;
+      if (activeSegments.length === 0) {
+        const parsedRes = await api.chapters.parse(targetChapterId);
+        if (reqId !== loadChapterRequestIdRef.current) return;
         if (parsedRes?.segments) {
+          activeSegments = parsedRes.segments;
           setChapterSegments(parsedRes.segments);
         }
       }
-      const synthRes = await api.chapters.synthesize(currentChapter.id, audioSync.ttsEngine);
+      const synthRes = await api.chapters.synthesize(targetChapterId, audioSync.ttsEngine);
+      if (reqId !== loadChapterRequestIdRef.current) return;
       const manifest = synthRes?.manifest || synthRes;
       if (manifest && (manifest.timeline || manifest.audio_url || manifest.total_duration_ms)) {
         setHasStudioAudio(true);
-        const baseStream = resolveMediaUrl(manifest.audio_url || `/api/stream/${currentChapter.id}`);
+        const built = buildChapterManifestState(targetChapterId, currentChapter, activeSegments, manifest);
+        const baseStream = resolveMediaUrl(built?.audio_stream_url || manifest.audio_url || `/api/stream/${targetChapterId}`);
         const sep = baseStream.includes('?') ? '&' : '?';
         setChapterManifest({
-          ...manifest,
+          ...(built || manifest),
           audio_stream_url: `${baseStream}${sep}t=${Date.now()}`,
         });
       }
       try {
-        const refreshed = await api.chapters.get(currentChapter.id);
+        const refreshed = await api.chapters.get(targetChapterId);
+        if (reqId !== loadChapterRequestIdRef.current) return;
         if (refreshed?.segments) {
           setChapterSegments(refreshed.segments);
         }
       } catch (_) {}
     } catch (err) {
+      if (reqId !== loadChapterRequestIdRef.current) return;
       setChapterError(err.message || 'Failed to trigger chapter synthesis.');
       throw err;
     }
@@ -868,8 +883,16 @@ function AppContent() {
             onOpenAddNovel={() => setShowAddNovelModal(true)}
           />
 
+          {/* Skip to main content link (WCAG 2.4.1) */}
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-full focus:bg-[var(--accent)] focus:text-[var(--on-accent)] focus:text-xs focus:font-mono focus:font-bold focus:shadow-lg"
+          >
+            Skip to main content
+          </a>
+
           {/* Content Body Area */}
-          <main key={view === 'archive' ? 'catalog' : view} className={`flex-1 w-full motion-view-route ${view === 'reader' ? 'p-0' : 'px-4 sm:px-8 py-6'}`}>
+          <main id="main-content" key={view === 'archive' ? 'catalog' : view} className={`flex-1 w-full motion-view-route ${view === 'reader' ? 'p-0' : 'px-4 sm:px-8 py-6'}`}>
             {/* Playback Resume Toast */}
             {view === 'reader' && playbackProgress.resumedAtMs !== null && (
               <div className="mx-4 sm:mx-8 mb-4 p-3.5 rounded-2xl bg-[var(--accent)] text-[var(--on-accent)] shadow-xl flex items-center justify-between text-xs animate-slideDown">
@@ -956,12 +979,14 @@ function AppContent() {
             {/* VIEW 1C: VOICE SYNTHESIS STUDIO */}
             {view === 'voices' && (
               <ErrorBoundary resetKey={pathname} friendlyMessage="Couldn't load voice synthesis studio.">
-                <VoicesView
-                  onSelectNovel={handleSelectNovel}
-                  onOpenSettings={() => setShowSettings(true)}
-                  ttsEngine={audioSync.ttsEngine}
-                  onSelectTtsEngine={audioSync.setTtsEngine}
-                />
+                <Suspense fallback={<RouteSkeleton />}>
+                  <VoicesView
+                    onSelectNovel={handleSelectNovel}
+                    onOpenSettings={() => setShowSettings(true)}
+                    ttsEngine={audioSync.ttsEngine}
+                    onSelectTtsEngine={audioSync.setTtsEngine}
+                  />
+                </Suspense>
               </ErrorBoundary>
             )}
 
@@ -1045,23 +1070,25 @@ function AppContent() {
             {/* VIEW 4: UPLOAD VIEW */}
             {view === 'upload' && (
               <ErrorBoundary resetKey={pathname} friendlyMessage="Couldn't load upload studio.">
-                <UploadView
-                  onOpenUploadModal={() => setShowAddNovelModal(true)}
-                  onOpenAuth={handleOpenAuth}
-                  onNavigate={handleNavigate}
-                  onSelectChapter={handleSelectChapter}
-                  defaultParserEngine={defaultParserEngine}
-                  onSelectParserEngine={handleSelectParserEngine}
-                  onNovelCreated={(newNovel, firstChapter) => {
-                    clearNovelCatalogCache();
-                    setCatalogRefreshKey((k) => k + 1);
-                    if (firstChapter) {
-                      handleSelectChapter(newNovel, firstChapter);
-                    } else {
-                      handleNavigate('details', newNovel.id);
-                    }
-                  }}
-                />
+                <Suspense fallback={<RouteSkeleton />}>
+                  <UploadView
+                    onOpenUploadModal={() => setShowAddNovelModal(true)}
+                    onOpenAuth={handleOpenAuth}
+                    onNavigate={handleNavigate}
+                    onSelectChapter={handleSelectChapter}
+                    defaultParserEngine={defaultParserEngine}
+                    onSelectParserEngine={handleSelectParserEngine}
+                    onNovelCreated={(newNovel, firstChapter) => {
+                      clearNovelCatalogCache();
+                      setCatalogRefreshKey((k) => k + 1);
+                      if (firstChapter) {
+                        handleSelectChapter(newNovel, firstChapter);
+                      } else {
+                        handleNavigate('details', newNovel.id);
+                      }
+                    }}
+                  />
+                </Suspense>
               </ErrorBoundary>
             )}
 

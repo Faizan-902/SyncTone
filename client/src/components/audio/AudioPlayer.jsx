@@ -365,11 +365,15 @@ export default function AudioPlayer({
     };
   }, [isPlaying, onToggle, currentNovel, currentChapter, audioRef, handleSkip, onSeek]);
 
-  // Persist playback position to localStorage for Continue Listening (Section 12.B)
+  // Persist playback position to localStorage for Continue Listening (Section 12.B), throttled
+  const lastListeningWriteRef = useRef(0);
   useEffect(() => {
     if (!currentChapter?.id || !currentNovel) return;
     const nObj = currentNovel?.novel || currentNovel;
     if (!nObj?.id || currentTimeMs <= 0) return;
+    const now = Date.now();
+    if (isPlaying && now - lastListeningWriteRef.current < 2000) return;
+    lastListeningWriteRef.current = now;
     try {
       const record = {
         novelId: nObj.id,
@@ -379,12 +383,12 @@ export default function AudioPlayer({
         chapterNumber: currentChapter.chapter_number || 1,
         currentTimeMs,
         totalDurationMs,
-        updatedAt: Date.now(),
+        updatedAt: now,
       };
       localStorage.setItem(`synctone_listening_${nObj.id}`, JSON.stringify(record));
       localStorage.setItem('synctone_last_listening', JSON.stringify(record));
     } catch (_) {}
-  }, [currentNovel, currentChapter, currentTimeMs, totalDurationMs]);
+  }, [currentNovel, currentChapter, currentTimeMs, totalDurationMs, isPlaying]);
 
   const novelObj = currentNovel?.novel || currentNovel;
   const authorDisplay = formatNovelAuthor(novelObj);
@@ -408,7 +412,7 @@ export default function AudioPlayer({
       <audio
         ref={audioRef}
         src={audioUrl || undefined}
-        preload="auto"
+        preload={playbackMode === 'studio' ? 'metadata' : 'none'}
         onPlay={(e) => {
           setIsBufferingState(false);
           onPlay?.(e);
@@ -480,7 +484,7 @@ export default function AudioPlayer({
           {/* 36x36 on mobile, 44x44 on desktop Book Jacket Artwork */}
           <div className="audio-track-art w-9 h-9 sm:w-11 sm:h-11 bg-[var(--bg-card)] border border-[var(--border-subtle)] rounded-lg flex items-center justify-center font-mono text-[10px] text-[var(--text-sub)] shrink-0 overflow-hidden shadow-xs">
             {novelObj?.cover_object ? (
-              <img src={novelObj.cover_object} alt="" className="w-full h-full object-cover" />
+              <img src={novelObj.cover_object} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
             ) : (
               <span className="font-mono font-bold tracking-wider text-[var(--text-muted)]">
                 VOL.{String(currentChapter?.chapter_number || 1).padStart(2, '0')}
@@ -603,7 +607,7 @@ export default function AudioPlayer({
               aria-valuemin={0}
               aria-valuemax={Math.floor(totalDurationMs / 1000)}
               aria-valuenow={Math.floor(currentTimeMs / 1000)}
-              className="scrubber-track-bar flex-1 py-1.5 cursor-pointer relative flex items-center group focus:outline-none"
+              className="scrubber-track-bar flex-1 py-1.5 cursor-pointer relative flex items-center group focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] rounded"
             >
               {/* Scrubber timecode hover preview badge */}
               {hoverTimeMs !== null && (

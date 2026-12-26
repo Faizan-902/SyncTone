@@ -16,7 +16,6 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      selfDestroying: true,
       registerType: 'autoUpdate',
       devOptions: {
         enabled: false,
@@ -78,7 +77,7 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: /^\/static\/(?!.*\.opus$).*/i,
+            urlPattern: /^\/static\/(?!.*\.(opus|mp3|wav|m4a|ogg|webm|flac)(\?.*)?$).*/i,
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'static-assets',
@@ -113,6 +112,7 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('pdfjs-dist')) return 'pdf';
           if (id.includes('foliate-js')) return 'foliate';
+          if (id.includes('node_modules/three')) return 'three-vendor';
           if (
             id.includes('node_modules/react/') ||
             id.includes('node_modules/react-dom/') ||
