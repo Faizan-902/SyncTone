@@ -19,6 +19,7 @@ export function useSynthesisProgress(chapterId) {
   const reconnectTimeoutRef = useRef(null);
   const pingIntervalRef = useRef(null);
   const isMountedRef = useRef(true);
+  const connGenRef = useRef(0);
 
   const applyProgressPayload = useCallback((data) => {
     if (!isMountedRef.current || !data || typeof data !== 'object') return;
@@ -90,8 +91,9 @@ export function useSynthesisProgress(chapterId) {
     };
 
     // Initial check: only open SSE / poll if a synthesis job is actually active (eliminates idle polling)
+    const connGen = connGenRef.current;
     const initial = await fetchOnce();
-    if (!isMountedRef.current) return;
+    if (!isMountedRef.current || connGen !== connGenRef.current) return;
     const initialStatus = String(initial?.status || 'idle').toLowerCase();
     if (!ACTIVE_STATUSES.has(initialStatus)) {
       return;
@@ -103,6 +105,7 @@ export function useSynthesisProgress(chapterId) {
         const es = new EventSource(`${apiBase}/chapters/${id}/progress/sse`, { withCredentials: true });
         sseRef.current = es;
         es.onmessage = (evt) => {
+          if (connGen !== connGenRef.current) return;
           try {
             const payload = JSON.parse(evt.data);
             applyProgressPayload(payload);
@@ -110,16 +113,20 @@ export function useSynthesisProgress(chapterId) {
         };
         es.onerror = () => {
           try { es.close(); } catch (_) {}
-          sseRef.current = null;
+          if (sseRef.current === es) sseRef.current = null;
         };
       } catch (_) {}
     }
 
     if (!pollIntervalRef.current) {
       pollIntervalRef.current = setInterval(async () => {
-        if (!isMountedRef.current) return;
+        if (!isMountedRef.current || connGen !== connGenRef.current) {
+          clearInterval(pollIntervalRef.current);
+          pollIntervalRef.current = null;
+          return;
+        }
         const payload = await fetchOnce();
-        if (!payload || !isMountedRef.current) return;
+        if (!payload || !isMountedRef.current || connGen !== connGenRef.current) return;
         const st = String(payload.status || 'idle').toLowerCase();
         if (ACTIVE_STATUSES.has(st)) {
           applyProgressPayload(payload);
@@ -136,6 +143,7 @@ export function useSynthesisProgress(chapterId) {
 
   const connect = useCallback(() => {
     if (!chapterId || typeof window === 'undefined') return;
+    const connGen = ++connGenRef.current;
 
     if (wsRef.current) {
       try {
@@ -148,6 +156,8 @@ export function useSynthesisProgress(chapterId) {
       } catch (_) {}
       sseRef.current = null;
     }
+    clearInterval(pingIntervalRef.current);
+    pingIntervalRef.current = null;
     clearInterval(pollIntervalRef.current);
     pollIntervalRef.current = null;
 
@@ -167,10 +177,11 @@ export function useSynthesisProgress(chapterId) {
       wsRef.current = ws;
 
       ws.onopen = () => {
-        if (wsRef.current !== ws || !isMountedRef.current) return;
+        if (wsRef.current !== ws || !isMountedRef.current || connGen !== connGenRef.current) return;
         openedOnce = true;
         setProgressState((prev) => ({ ...prev, isConnected: true }));
 
+        clearInterval(pingIntervalRef.current);
         pingIntervalRef.current = setInterval(() => {
           if (wsRef.current === ws && ws.readyState === WebSocket.OPEN) {
             try {
@@ -231,8 +242,11 @@ export function useSynthesisProgress(chapterId) {
 
     return () => {
       isMountedRef.current = false;
+      connGenRef.current += 1;
       clearInterval(pingIntervalRef.current);
+      pingIntervalRef.current = null;
       clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
       clearTimeout(reconnectTimeoutRef.current);
       if (sseRef.current) {
         try {

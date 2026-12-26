@@ -30,6 +30,8 @@ export function usePlaybackProgress({
   useEffect(() => {
     hasAttemptedResumeRef.current = false;
     pendingResumeMsRef.current = null;
+    lastSavedPositionMsRef.current = 0;
+    lastSavedTimeRef.current = 0;
     setResumedAtMs(null);
   }, [novelId, chapterId]);
 
@@ -84,9 +86,12 @@ export function usePlaybackProgress({
   const saveCurrentProgressRef = useRef(saveCurrentProgress);
   saveCurrentProgressRef.current = saveCurrentProgress;
 
-  // 2. Resume progress on chapter open
+  // 2. Resume progress on chapter open (defer cleanly until timeline loads in TTS mode)
   useEffect(() => {
     if (!isValidNovel || !isValidChapter || !isAuthenticated || hasAttemptedResumeRef.current) {
+      return;
+    }
+    if (audioSyncRef.current?.playbackMode === 'tts' && timeline.length === 0) {
       return;
     }
 

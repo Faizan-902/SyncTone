@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 
 function connectProgressWebSocket(chapterId, onProgress) {
   try {
@@ -44,6 +44,17 @@ export function useChapterData() {
     progress: '',
   });
 
+  const activeWsRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (activeWsRef.current) {
+        try { activeWsRef.current.close(); } catch (_) {}
+        activeWsRef.current = null;
+      }
+    };
+  }, []);
+
   const setLoading = (progress) =>
     setState((prev) => ({ ...prev, isLoading: true, error: null, progress }));
 
@@ -83,6 +94,7 @@ export function useChapterData() {
       ws = connectProgressWebSocket(chapterId, (msg) => {
         setState((prev) => ({ ...prev, progress: msg }));
       });
+      activeWsRef.current = ws;
 
       const res = await fetch(`${API_BASE}/parse/${chapterId}`, {
         method: 'POST',
@@ -111,6 +123,7 @@ export function useChapterData() {
       ws = connectProgressWebSocket(chapterId, (msg) => {
         setState((prev) => ({ ...prev, progress: msg }));
       });
+      activeWsRef.current = ws;
 
       const res = await fetch(`${API_BASE}/synthesize/${chapterId}`, {
         method: 'POST',

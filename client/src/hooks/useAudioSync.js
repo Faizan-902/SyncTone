@@ -214,8 +214,12 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
   const activeUtteranceRef = useRef(null);
   const segmentBlobCacheRef = useRef(new Map());
   const inflightPrefetchRef = useRef(new Set());
+  const blobCacheGenRef = useRef(0);
+  const pausedSecAudioMetaRef = useRef(null);
+  const pausedSpeechMetaRef = useRef(null);
 
   const clearSegmentBlobCache = useCallback(() => {
+    blobCacheGenRef.current += 1;
     for (const blobUrl of segmentBlobCacheRef.current.values()) {
       try {
         if (typeof URL !== 'undefined' && URL.revokeObjectURL) {
@@ -302,8 +306,9 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
     return map;
   }, [providedCharacters, providedCharacterMap]);
 
-  // Stop any active Web Speech or secondary audio
-  const stopSpeech = useCallback(() => {
+  // Stop (or preserve-position pause) any active Web Speech or secondary audio
+  const stopSpeech = useCallback((options = {}) => {
+    const preservePause = Boolean(options && options.preservePause);
     speechGenRef.current += 1;
     speechCancelledRef.current = true;
     if (ttsRafRef.current) {
@@ -316,27 +321,59 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
     }
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       try {
-        window.speechSynthesis.cancel();
-      } catch (_) {}
+        if (preservePause && activeUtteranceRef.current && window.speechSynthesis.speaking) {
+          window.speechSynthesis.pause();
+          pausedSpeechMetaRef.current = {
+            segId: lastActiveSegIdRef.current,
+          };
+        } else {
+          window.speechSynthesis.cancel();
+          pausedSpeechMetaRef.current = null;
+          activeUtteranceRef.current = null;
+        }
+      } catch (_) {
+        pausedSpeechMetaRef.current = null;
+        activeUtteranceRef.current = null;
+      }
+    } else if (!preservePause) {
+      pausedSpeechMetaRef.current = null;
+      activeUtteranceRef.current = null;
     }
     if (secondaryAudioRef.current) {
       try {
         const sec = secondaryAudioRef.current;
-        sec.onended = null;
-        sec.onerror = null;
-        sec.ontimeupdate = null;
-        sec.onplay = null;
-        sec.onpause = null;
-        sec.pause();
-        sec.currentTime = 0;
-      } catch (_) {}
+        if (preservePause && sec.src && sec.currentTime > 0 && !sec.ended) {
+          sec.pause();
+          pausedSecAudioMetaRef.current = {
+            segId: lastActiveSegIdRef.current,
+            src: sec.src,
+            currentTime: sec.currentTime,
+            duration: sec.duration || 0,
+          };
+        } else {
+          sec.onended = null;
+          sec.onerror = null;
+          sec.ontimeupdate = null;
+          sec.onplay = null;
+          sec.onpause = null;
+          sec.pause();
+          sec.currentTime = 0;
+          pausedSecAudioMetaRef.current = null;
+        }
+      } catch (_) {
+        pausedSecAudioMetaRef.current = null;
+      }
+    } else if (!preservePause) {
+      pausedSecAudioMetaRef.current = null;
     }
     if (playbackModeRef.current === 'tts' && audioRef.current) {
       try {
         audioRef.current.pause();
       } catch (_) {}
     }
-    activeUtteranceRef.current = null;
+    if (!preservePause) {
+      activeUtteranceRef.current = null;
+    }
   }, []);
 
   useEffect(() => {
@@ -668,11 +705,13 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
         const url = payload.speakUrl;
         if (segmentBlobCacheRef.current.has(url) || inflightPrefetchRef.current.has(url)) continue;
 
+        const cacheGen = blobCacheGenRef.current;
         inflightPrefetchRef.current.add(url);
         fetch(url, { credentials: 'include' })
           .then((resp) => (resp.ok ? resp.blob() : null))
           .then((blob) => {
             if (!blob || blob.size === 0) return;
+            if (cacheGen !== blobCacheGenRef.current) return;
             if (segmentBlobCacheRef.current.size >= 25) {
               const oldestKey = segmentBlobCacheRef.current.keys().next().value;
               const oldestBlobUrl = segmentBlobCacheRef.current.get(oldestKey);
@@ -692,9 +731,81 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
     [buildSegmentSpeakPayload]
   );
 
-  // Main speech dispatcher: plays cached/live /api/voices/speak + lookahead prefetch -> falls back to speechSynthesis
+  // Main speech dispatcher: plays/resumes cached/live /api/voices/speak + lookahead prefetch -> falls back to speechSynthesis
   const speakActiveSegment = useCallback(
-    (targetSegId, _startFraction = 0) => {
+    (targetSegId, startFraction = 0, options = {}) => {
+      const attemptResume = Boolean(options && options.resume);
+      const clampedStart = Number.isFinite(startFraction)
+        ? Math.min(0.99, Math.max(0, startFraction))
+        : 0;
+
+      // Fast path: resume paused Web Speech utterance in place without cancel()+speak()
+      if (
+        attemptResume &&
+        pausedSpeechMetaRef.current &&
+        pausedSpeechMetaRef.current.segId === targetSegId &&
+        typeof window !== 'undefined' &&
+        window.speechSynthesis &&
+        window.speechSynthesis.paused
+      ) {
+        speechCancelledRef.current = false;
+        pausedSpeechMetaRef.current = null;
+        try {
+          window.speechSynthesis.resume();
+          return;
+        } catch (_) {}
+      }
+
+      const entryIndexForResume = timeline.findIndex(
+        (t) => (t.segment_id !== undefined ? t.segment_id : t.order) === targetSegId
+      );
+      if (entryIndexForResume === -1) return;
+
+      const resumePayload = buildSegmentSpeakPayload(entryIndexForResume);
+      if (!resumePayload || !resumePayload.cleanText) {
+        stopSpeech();
+        speechCancelledRef.current = false;
+        advanceToNextSegment(targetSegId);
+        return;
+      }
+
+      const { entry, effectiveEntry, currentEngine, speakUrl } = resumePayload;
+      const cachedBlobUrl = segmentBlobCacheRef.current.get(speakUrl);
+      const desiredSrc = cachedBlobUrl || speakUrl;
+
+      // Fast path: resume paused secondary <audio> element at exact currentTime without reassigning src
+      if (
+        attemptResume &&
+        pausedSecAudioMetaRef.current &&
+        pausedSecAudioMetaRef.current.segId === targetSegId &&
+        secondaryAudioRef.current &&
+        !secondaryAudioRef.current.ended &&
+        secondaryAudioRef.current.currentTime > 0
+      ) {
+        const secAudio = secondaryAudioRef.current;
+        const pausedMeta = pausedSecAudioMetaRef.current;
+        const matchesUrl =
+          secAudio.src === pausedMeta.src ||
+          secAudio.src === desiredSrc ||
+          secAudio.src.endsWith(speakUrl);
+        if (matchesUrl) {
+          speechCancelledRef.current = false;
+          const myGen = ++speechGenRef.current;
+          pausedSecAudioMetaRef.current = null;
+          secAudio.playbackRate = playbackRateRef.current || 1.0;
+          secAudio.volume = volumeRef.current;
+          secAudio.muted = mutedRef.current;
+          const playPromise = secAudio.play();
+          if (playPromise && typeof playPromise.then === 'function') {
+            playPromise.catch(() => {
+              if (myGen !== speechGenRef.current || speechCancelledRef.current) return;
+              speakWithSpeechSynthesis(effectiveEntry, targetSegId, myGen);
+            });
+          }
+          return;
+        }
+      }
+
       stopSpeech();
       speechCancelledRef.current = false;
       const myGen = ++speechGenRef.current;
@@ -705,19 +816,6 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
           audioRef.current.pause();
         } catch (_) {}
       }
-
-      const entryIndex = timeline.findIndex(
-        (t) => (t.segment_id !== undefined ? t.segment_id : t.order) === targetSegId
-      );
-      if (entryIndex === -1) return;
-
-      const payload = buildSegmentSpeakPayload(entryIndex);
-      if (!payload || !payload.cleanText) {
-        advanceToNextSegment(targetSegId);
-        return;
-      }
-
-      const { entry, effectiveEntry, currentEngine, speakUrl } = payload;
 
       // Zero-latency on-device SpeechSynthesis in live browser when Machine-TTS is explicitly chosen & device voices exist
       const hasDeviceVoices =
@@ -731,7 +829,7 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
       }
 
       // Kick off zero-buffer 2-segment lookahead prefetch in parallel (browser only)
-      prefetchUpcomingSegments(entryIndex);
+      prefetchUpcomingSegments(entryIndexForResume);
 
       // Try /api/voices/speak with selected engine (including instant blob cache hit if already prefetched)
       if (!apiSpeakFailedRef.current && typeof Audio !== 'undefined') {
@@ -739,12 +837,30 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
           secondaryAudioRef.current = new Audio();
         }
 
-        const cachedBlobUrl = segmentBlobCacheRef.current.get(speakUrl);
         const secAudio = secondaryAudioRef.current;
-        secAudio.src = cachedBlobUrl || speakUrl;
+        if (secAudio.src !== desiredSrc) {
+          secAudio.src = desiredSrc;
+        }
         secAudio.playbackRate = playbackRateRef.current || 1.0;
         secAudio.volume = volumeRef.current;
         secAudio.muted = mutedRef.current;
+
+        const applyStartFraction = () => {
+          if (clampedStart <= 0) return;
+          if (secAudio.duration > 0 && Number.isFinite(secAudio.duration)) {
+            try {
+              secAudio.currentTime = clampedStart * secAudio.duration;
+            } catch (_) {}
+          }
+        };
+
+        if (clampedStart > 0) {
+          if (secAudio.readyState >= 1 && secAudio.duration > 0) {
+            applyStartFraction();
+          } else {
+            secAudio.addEventListener?.('loadedmetadata', applyStartFraction, { once: true });
+          }
+        }
 
         let secRafActive = false;
         const cancelSecRaf = () => {
@@ -770,11 +886,15 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
             return;
           }
           if (secAudio.duration > 0 && !Number.isNaN(secAudio.duration)) {
-            const prog = Math.min(1, Math.max(0, secAudio.currentTime / secAudio.duration));
-            setSegmentProgress(prog);
-            const segDuration = Math.max(200, (entry.end_ms || 0) - (entry.start_ms || 0));
-            const estMs = Math.round((entry.start_ms || 0) + prog * segDuration);
-            setCurrentTimeMs(estMs);
+            const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            if (now - lastClockUpdateRef.current >= 140) {
+              lastClockUpdateRef.current = now;
+              const prog = Math.min(1, Math.max(0, secAudio.currentTime / secAudio.duration));
+              setSegmentProgress(prog);
+              const segDuration = Math.max(200, (entry.end_ms || 0) - (entry.start_ms || 0));
+              const estMs = Math.round((entry.start_ms || 0) + prog * segDuration);
+              setCurrentTimeMs(estMs);
+            }
           }
           ttsRafRef.current = requestAnimationFrame(tickSecProgress);
         };
@@ -1062,16 +1182,17 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
       setCurrentTimeMs(targetMs);
 
       // Compute progress
+      let nextProg = 0;
       if (segId !== -1) {
         const entry = timeline.find(
           (t) => (t.segment_id !== undefined ? t.segment_id : t.order) === segId
         );
         if (entry && entry.end_ms > entry.start_ms) {
-          const prog = Math.min(
+          nextProg = Math.min(
             1,
             Math.max(0, (targetMs - entry.start_ms) / (entry.end_ms - entry.start_ms))
           );
-          setSegmentProgress(prog);
+          setSegmentProgress(nextProg);
         }
       }
 
@@ -1085,7 +1206,7 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
           }
           if (segId !== -1) {
             stopSpeech();
-            speakActiveSegment(segId, 0);
+            speakActiveSegment(segId, nextProg);
           }
         } else {
           stopSpeech();
@@ -1114,7 +1235,7 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
         lastActiveSegIdRef.current = targetId;
       }
       if (targetId !== -1) {
-        speakActiveSegment(targetId, segmentProgressRef.current);
+        speakActiveSegment(targetId, segmentProgressRef.current, { resume: true });
       }
     } else {
       // Cleanly pause secondaryAudioRef before playing studio audio
@@ -1127,10 +1248,14 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
 
   const pause = useCallback(() => {
     setIsPlaying(false);
-    stopSpeech();
-    if (audioRef.current && playbackModeRef.current === 'studio') {
-      audioRef.current.pause();
-      setCurrentTimeMs(Math.round(audioRef.current.currentTime * 1000));
+    if (playbackModeRef.current === 'tts') {
+      stopSpeech({ preservePause: true });
+    } else {
+      stopSpeech();
+      if (audioRef.current) {
+        audioRef.current.pause();
+        setCurrentTimeMs(Math.round(audioRef.current.currentTime * 1000));
+      }
     }
   }, [stopSpeech]);
 

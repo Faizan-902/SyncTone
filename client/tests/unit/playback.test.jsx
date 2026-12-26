@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { api, ApiError } from '@/services/api';
 import { usePlaybackProgress } from '@/hooks/usePlaybackProgress';
+import { useAudioSync } from '@/hooks/useAudioSync';
 
 const NOVEL_ID = '11111111-2222-3333-4444-555555555555';
 const CHAPTER_ID = '66666666-7777-8888-9999-000000000000';
@@ -153,5 +154,77 @@ describe('Milestone 5 — Playback Resume & Progress Persistence', () => {
 
     expect(getProgressSpy).not.toHaveBeenCalled();
     expect(saveProgressSpy).not.toHaveBeenCalled();
+  });
+
+  it('ST-01: resumes paused TTS secondary audio at exact currentTime without resetting src', async () => {
+    let playCalls = 0;
+    let pauseCalls = 0;
+    let srcSetCount = 0;
+    const fakeAudio = {
+      _src: '',
+      currentTime: 0,
+      duration: 10,
+      ended: false,
+      playbackRate: 1,
+      volume: 1,
+      muted: false,
+      readyState: 4,
+      get src() {
+        return this._src;
+      },
+      set src(val) {
+        srcSetCount += 1;
+        this._src = val;
+      },
+      play: vi.fn(() => {
+        playCalls += 1;
+        return Promise.resolve();
+      }),
+      pause: vi.fn(() => {
+        pauseCalls += 1;
+      }),
+      addEventListener: vi.fn(),
+    };
+
+    const OriginalAudio = global.Audio;
+    global.Audio = vi.fn(() => fakeAudio);
+
+    try {
+      const timeline = [
+        { order: 1, segment_id: 1, start_ms: 0, end_ms: 10000, text: 'Hello world, this is a test sentence.' },
+      ];
+      const { result } = renderHook(() => useAudioSync(timeline));
+
+      act(() => {
+        result.current.togglePlaybackMode('tts');
+      });
+      await act(async () => {
+        result.current.play();
+        await Promise.resolve();
+      });
+
+      expect(playCalls).toBe(1);
+      expect(srcSetCount).toBe(1);
+
+      // Advance audio partway through the segment and pause
+      fakeAudio.currentTime = 4.25;
+      act(() => {
+        result.current.pause();
+      });
+      expect(pauseCalls).toBeGreaterThanOrEqual(1);
+      expect(fakeAudio.currentTime).toBe(4.25);
+
+      // Resume: must NOT reset currentTime to 0 or reassign src
+      await act(async () => {
+        result.current.play();
+        await Promise.resolve();
+      });
+
+      expect(playCalls).toBe(2);
+      expect(fakeAudio.currentTime).toBe(4.25);
+      expect(srcSetCount).toBe(1);
+    } finally {
+      global.Audio = OriginalAudio;
+    }
   });
 });
