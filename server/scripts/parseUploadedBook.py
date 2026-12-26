@@ -298,6 +298,17 @@ def load_hp1_extracted_if_present():
     return None
 
 
+def _compute_file_hash(file_path: str) -> str:
+    h = hashlib.md5()
+    try:
+        with open(file_path, 'rb') as fh:
+            for chunk in iter(lambda: fh.read(65536), b''):
+                h.update(chunk)
+        return h.hexdigest()[:8]
+    except Exception:
+        return hashlib.md5(file_path.encode()).hexdigest()[:8]
+
+
 def parse_epub(file_path: str, original_filename: str = ""):
     """
     Parses .epub archive:
@@ -316,7 +327,7 @@ def parse_epub(file_path: str, original_filename: str = ""):
         except Exception:
             pass
 
-    epub_hash = hashlib.md5(file_path.encode()).hexdigest()[:8]
+    epub_hash = _compute_file_hash(file_path)
 
     # Pre-check: only match exact Harry Potter Book 1 (Philosopher's/Sorcerer's Stone)
     check_name = (file_path + " " + original_filename).lower()
@@ -635,7 +646,7 @@ def parse_pdf(file_path: str, original_filename: str = ""):
         except Exception:
             pass
 
-    pdf_hash = hashlib.md5(file_path.encode()).hexdigest()[:8]
+    pdf_hash = _compute_file_hash(file_path)
 
     # Strategy 1: pypdf (BSD-3-Clause)
     try:

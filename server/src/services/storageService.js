@@ -294,6 +294,62 @@ async function objectExists({ bucketType = 'audio', key }) {
   }
 }
 
+async function headObject({ bucketType, key }) {
+  const safeKey = sanitizeKey(key);
+  if (!safeKey) return null;
+
+  if (isMongoStorageConfigured()) {
+    const bucket = getGridFSBucket();
+    if (!bucket) return null;
+    try {
+      const files = await bucket
+        .find({ filename: `${bucketType}/${safeKey}` })
+        .sort({ uploadDate: -1 })
+        .limit(1)
+        .toArray();
+      if (!files.length || !Number(files[0].length)) return null;
+      const file = files[0];
+      return {
+        status: 200,
+        headers: {
+          'Accept-Ranges': 'bytes',
+          'Cache-Control': file.metadata?.cacheControl || 'public, max-age=31536000, immutable',
+          'Content-Type': file.contentType || file.metadata?.contentType || 'application/octet-stream',
+          'Content-Length': String(file.length),
+        },
+        stream: null,
+      };
+    } catch (err) {
+      console.warn(`[Storage] GridFS head warning for ${safeKey}:`, err.message);
+      return null;
+    }
+  }
+
+  const client = getS3Client();
+  if (!client) return null;
+
+  try {
+    const res = await client.send(
+      new HeadObjectCommand({
+        Bucket: resolveBucket(bucketType),
+        Key: safeKey,
+      })
+    );
+    const headers = { 'Accept-Ranges': 'bytes' };
+    if (res.ContentType) headers['Content-Type'] = res.ContentType;
+    if (res.ContentLength !== undefined) headers['Content-Length'] = String(res.ContentLength);
+    if (res.CacheControl) headers['Cache-Control'] = res.CacheControl;
+    if (res.ETag) headers.ETag = res.ETag;
+    return { status: 200, headers, stream: null };
+  } catch (err) {
+    const code = err?.$metadata?.httpStatusCode;
+    if (code === 404 || err?.name === 'NotFound' || err?.name === 'NoSuchKey') {
+      return null;
+    }
+    throw err;
+  }
+}
+
 async function getGridFSObjectStream({ bucketType, safeKey, range }) {
   const bucket = getGridFSBucket();
   if (!bucket) return null;
@@ -453,6 +509,7 @@ const storageService = {
   isS3Configured,
   putObject,
   objectExists,
+  headObject,
   getObjectStream,
   getPublicUrl,
   parseByteRange,
