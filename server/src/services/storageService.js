@@ -397,11 +397,21 @@ async function getObjectStream({ bucketType = 'audio', key, range }) {
   } catch (err) {
     const statusCode = err?.$metadata?.httpStatusCode;
     if (statusCode === 416 || err?.name === 'InvalidRange') {
+      const headers = { 'Accept-Ranges': 'bytes' };
+      if (err?.ContentRange) {
+        headers['Content-Range'] = err.ContentRange;
+      } else {
+        try {
+          const headCmd = new HeadObjectCommand({ Bucket: bucket, Key: key });
+          const head = await client.send(headCmd);
+          if (Number.isFinite(Number(head?.ContentLength))) {
+            headers['Content-Range'] = `bytes */${head.ContentLength}`;
+          }
+        } catch (_) {}
+      }
       return {
         status: 416,
-        headers: {
-          'Accept-Ranges': 'bytes',
-        },
+        headers,
         stream: null,
       };
     }

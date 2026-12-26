@@ -326,6 +326,20 @@ def parse_epub(file_path: str, original_filename: str = ""):
             return hp_cached
 
     with zipfile.ZipFile(file_path, 'r') as zf:
+        # Zip-bomb / archive safety guards (ST-08)
+        infos = zf.infolist()
+        if len(infos) > 2000:
+            raise ValueError(f"EPUB archive rejected: too many entries ({len(infos)} > 2000).")
+        total_uncompressed = 0
+        for info in infos:
+            if info.file_size > 25 * 1024 * 1024:
+                raise ValueError(f"EPUB archive rejected: entry '{info.filename}' exceeds 25 MB limit.")
+            if info.compress_size > 0 and (info.file_size / info.compress_size) > 100 and info.file_size > 1024 * 1024:
+                raise ValueError(f"EPUB archive rejected: suspicious compression ratio in '{info.filename}'.")
+            total_uncompressed += info.file_size
+            if total_uncompressed > 150 * 1024 * 1024:
+                raise ValueError("EPUB archive rejected: total uncompressed size exceeds 150 MB limit.")
+
         # Find rootfile from container.xml
         container_xml = zf.read('META-INF/container.xml')
         root = ET.fromstring(container_xml)
@@ -811,7 +825,15 @@ def main():
         elif ext in ('.txt', '.md', '.html', '.htm'):
             result = parse_text_like(file_path, ext, original_filename)
         else:
-            result = parse_text_like(file_path, ext, original_filename)
+            print(json.dumps({
+                "error": f"Format '{ext}' is not supported by the server text parser; client-side ebook parsing is required.",
+                "code": "CLIENT_PARSE_REQUIRED",
+                "title": "",
+                "synopsis": "",
+                "cover_object": None,
+                "chapters": []
+            }, ensure_ascii=False))
+            sys.exit(2)
 
         print(json.dumps(result, ensure_ascii=False))
     except Exception as e:

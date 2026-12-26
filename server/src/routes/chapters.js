@@ -2268,7 +2268,7 @@ router.get('/chapters/:id/progress', async (req, res) => {
         const pct =
           status === 'complete'
             ? 100
-            : Math.round(Number(row.progress_pct || 0) * 100);
+            : Math.max(0, Math.min(100, Math.round(Number(row.progress_pct || 0))));
         return res.json({
           chapter_id: id,
           status,

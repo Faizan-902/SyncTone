@@ -606,7 +606,6 @@ class TTSEngine {
     const tmpFile = path.join(os.tmpdir(), `edge_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.mp3`);
 
     const edgeBinCandidates = [
-      '/Users/namahomprakash/Library/Python/3.14/bin/edge-tts',
       path.resolve(config.paths.modelsDir, '../.venv/bin/edge-tts'),
       'edge-tts',
     ];

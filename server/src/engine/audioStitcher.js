@@ -71,7 +71,15 @@ class AudioStitcher {
       if (res.status === 0 && res.stdout && res.stdout.length > 0) {
         return res.stdout;
       }
-    } catch (_err) {}
+      if (res.error || res.status !== 0) {
+        console.warn(
+          '[AudioStitcher] ffmpeg PCM->MP3 transcode failed:',
+          res.error?.message || res.stderr?.toString()?.trim() || `exit ${res.status}`
+        );
+      }
+    } catch (err) {
+      console.warn('[AudioStitcher] ffmpeg PCM->MP3 exception:', err?.message || err);
+    }
     // Fallback: return silence MP3 frame matching duration
     const durMs = Math.round((pcmBuffer.length / (this.sampleRate * 2)) * 1000);
     return this.createMp3SilenceBuffer(durMs);
