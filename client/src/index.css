@@ -556,6 +556,15 @@ html.light .architectural-portal {
   box-sizing: border-box;
 }
 
+@media (max-width: 639px) {
+  .audio-player-dock {
+    z-index: 45;
+  }
+  body:not(.reader-route-active) .audio-player-dock {
+    bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 .mobile-top-scrubber {
   display: none;
   position: absolute;

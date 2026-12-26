@@ -63,6 +63,7 @@ export default function SidebarNav({
             currentView === 'catalog' ? 'text-[var(--text-main)] font-bold' : 'text-[var(--text-sub)]'
           }`}
           aria-label="Library"
+          aria-current={currentView === 'catalog' ? 'page' : undefined}
         >
           <Icon name="book" className="w-4 h-4" />
           <span>Library</span>
@@ -74,6 +75,7 @@ export default function SidebarNav({
             currentView === 'archive' ? 'text-[var(--text-main)] font-bold' : 'text-[var(--text-sub)]'
           }`}
           aria-label="Archive"
+          aria-current={currentView === 'archive' ? 'page' : undefined}
         >
           <Icon name="scroll" className="w-4 h-4" />
           <span>Archive</span>
@@ -85,6 +87,7 @@ export default function SidebarNav({
             currentView === 'voices' ? 'text-[var(--text-main)] font-bold' : 'text-[var(--text-sub)]'
           }`}
           aria-label="Voices"
+          aria-current={currentView === 'voices' ? 'page' : undefined}
         >
           <Icon name="soundwave" className="w-4 h-4" />
           <span>Voices</span>
@@ -96,6 +99,7 @@ export default function SidebarNav({
             currentView === 'reader' ? 'text-[var(--text-main)] font-bold' : 'text-[var(--text-sub)]'
           }`}
           aria-label="Reader"
+          aria-current={currentView === 'reader' ? 'page' : undefined}
         >
           <Icon name="book" className="w-4 h-4" />
           <span>Reader</span>
@@ -107,6 +111,7 @@ export default function SidebarNav({
             currentView === 'upload' ? 'text-[var(--text-main)] font-bold' : 'text-[var(--text-sub)]'
           }`}
           aria-label="Upload Studio"
+          aria-current={currentView === 'upload' ? 'page' : undefined}
         >
           <Icon name="plus" className="w-4 h-4" />
           <span>Upload</span>
@@ -118,6 +123,7 @@ export default function SidebarNav({
             currentView === 'profile' ? 'text-[var(--text-main)] font-bold' : 'text-[var(--text-sub)]'
           }`}
           aria-label="Profile"
+          aria-current={currentView === 'profile' ? 'page' : undefined}
         >
           <Icon name="user" className="w-4 h-4" />
           <span>Profile</span>

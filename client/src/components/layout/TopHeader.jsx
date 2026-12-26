@@ -172,7 +172,7 @@ export default function TopHeader({
             onClick={onOpenSettings}
             onMouseEnter={preloadSettingsModal}
             onFocus={preloadSettingsModal}
-            className="boxed-btn p-1.5 text-[var(--text-sub)] hover:text-[var(--text-main)] bg-[var(--bg-card)] border-[var(--border-strong)] hover:border-[var(--text-main)] active:scale-95 cursor-pointer flex items-center justify-center min-w-[32px] min-h-[32px] rounded-full transition-all"
+            className="boxed-btn p-1.5 text-[var(--text-sub)] hover:text-[var(--text-main)] bg-[var(--bg-card)] border-[var(--border-strong)] hover:border-[var(--text-main)] active:scale-95 cursor-pointer flex items-center justify-center min-w-[40px] min-h-[40px] sm:min-w-[32px] sm:min-h-[32px] rounded-full transition-all"
             title="Settings & Preferences"
             aria-label="Settings"
           >

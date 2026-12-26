@@ -36,7 +36,7 @@ export function Button({
     outline:
       'bg-transparent border border-[var(--border-subtle)] hover:border-[var(--accent)] text-[var(--text-main)] font-semibold',
     danger:
-      'bg-[var(--danger)] text-white font-semibold shadow-sm hover:opacity-90',
+      'bg-[var(--danger)] text-[var(--on-accent)] font-semibold shadow-sm hover:opacity-90',
   }[variant] || 'bg-[var(--cta-primary-bg)] text-[var(--cta-primary-text)] font-semibold';
 
   return (

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTheme } from '@/context/ThemeContext';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { IconSettings, IconX, IconRefresh } from '@/components/layout/icons';
 import { api } from '@/services/api';
 
@@ -85,6 +86,7 @@ export default function SettingsModal({
   onReparseChapter = null,
 }) {
   const { theme, setTheme, fontFamily, setFontFamily, fontSize, increaseFontSize, decreaseFontSize } = useTheme();
+  const settingsDialogRef = useFocusTrap(true, onClose);
 
   const [modelStatus, setModelStatus] = useState(initialModelStatus || null);
   const [probing, setProbing] = useState(false);
@@ -398,6 +400,7 @@ export default function SettingsModal({
       }}
     >
       <div
+        ref={settingsDialogRef}
         className="bg-[var(--bg-card)] rounded-2xl shadow-2xl border border-[var(--border-strong)] max-w-lg w-full p-6 space-y-6 modal-panel-enter max-h-[90vh] overflow-y-auto cursor-default"
         onClick={(e) => e.stopPropagation()}
       >

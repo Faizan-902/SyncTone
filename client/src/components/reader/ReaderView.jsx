@@ -7,6 +7,7 @@ import { sanitizeSegmentsWithTtsDomCleaner } from '@/lib/ttsSanitizer';
 import { process4PassSegment } from '@/lib/readerLayoutEngine';
 import { Button } from '@/components/primitives/Button';
 import OpenGLPageReader from '@/components/reader/OpenGLPageReader';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import {
   IconArrowLeft,
   IconMic,
@@ -84,6 +85,7 @@ export default function ReaderView({
 
   // Experience modal available if triggered (defaults to closed for pristine reading surface)
   const [showExperiencePopup, setShowExperiencePopup] = useState(false);
+  const experienceModalRef = useFocusTrap(showExperiencePopup, () => setShowExperiencePopup(false));
 
   const [isScrolledAway, setIsScrolledAway] = useState(false);
   const setScrolledAway = useCallback((val) => {
@@ -508,15 +510,19 @@ export default function ReaderView({
           className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 modal-scrim-enter backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
+          aria-labelledby="choose-experience-title"
         >
-          <div className="w-full max-w-md bg-[var(--bg-surface)] rounded-2xl shadow-2xl border border-[var(--border-strong)] p-4 sm:p-6 modal-panel-enter space-y-4 sm:space-y-5">
+          <div
+            ref={experienceModalRef}
+            className="w-full max-w-md bg-[var(--bg-surface)] rounded-2xl shadow-2xl border border-[var(--border-strong)] p-4 sm:p-6 modal-panel-enter space-y-4 sm:space-y-5"
+          >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-xl bg-[var(--accent-surface)] text-[var(--text-main)] flex items-center justify-center font-bold border border-[var(--border-subtle)] flex-shrink-0">
                   <IconBookOpen className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-xs sm:text-sm font-bold text-[var(--text-main)] font-sans uppercase tracking-tight truncate">
+                  <h3 id="choose-experience-title" className="text-xs sm:text-sm font-bold text-[var(--text-main)] font-sans uppercase tracking-tight truncate">
                     Choose Experience
                   </h3>
                   <p className="text-[10px] sm:text-[11px] font-mono text-[var(--text-muted)] truncate">

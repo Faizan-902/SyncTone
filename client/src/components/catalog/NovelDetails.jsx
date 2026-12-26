@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { api, ApiError } from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import { preloadUploadChapterModal, preloadReaderView } from '@/App';
+import { stripHtmlText } from '@/lib/segmentUtils';
 import {
   CANONICAL_NEURAL_VOICES,
   buildCanonicalVoiceGroups,
@@ -156,7 +157,7 @@ export default function NovelDetails({ novelId, onBack, onSelectChapter, onOpenU
       }
     } catch (err) {
       console.error('Failed to update cover:', err);
-      alert('Failed to update cover: ' + (err.message || 'Unknown error'));
+      setError('Failed to update cover: ' + (err.message || 'Unknown error'));
     } finally {
       setIsUploadingCover(false);
       if (coverUploadInputRef.current) coverUploadInputRef.current.value = '';
@@ -688,7 +689,7 @@ export default function NovelDetails({ novelId, onBack, onSelectChapter, onOpenU
             <div>
               <h3 className="mono-sm mb-3 text-[var(--text-muted)]">// SYNOPSIS</h3>
               <p className="text-[15px] leading-[1.7] text-[var(--text-main)] mb-6 whitespace-pre-line">
-                {novel.synopsis || 'No synopsis registered for this literary volume.'}
+                {stripHtmlText(novel.synopsis) || 'No synopsis registered for this literary volume.'}
               </p>
             </div>
             <aside className="detail-matrix-box">

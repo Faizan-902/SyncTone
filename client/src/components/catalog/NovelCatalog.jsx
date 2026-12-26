@@ -4,6 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useDebounce } from '@/hooks/useDebounce';
 import { preloadNovelDetails, preloadReaderView } from '@/App';
 import NovelCover from '@/components/catalog/NovelCover';
+import { stripHtmlText, truncateSynopsis } from '@/lib/segmentUtils';
 import { getNovelCanonicalInfo } from '@/data/canonicalNovels';
 import FeaturedBook3D from '@/components/three/FeaturedBook3D';
 import Interactive3DCard from '@/components/three/Interactive3DCard';
@@ -668,8 +669,8 @@ export default function NovelCatalog({
                       slideDirection === 'backward' ? 'hero-swipe-backward' : 'hero-swipe-forward'
                     } flex flex-col gap-4`}
                   >
-                    <p className="font-sans text-sm sm:text-base leading-relaxed text-[var(--text-main)]">
-                      {featuredNovel.synopsis ||
+                    <p className="font-sans text-sm sm:text-base leading-relaxed text-[var(--text-main)] line-clamp-6">
+                      {truncateSynopsis(featuredNovel.synopsis) ||
                         'SyncTone re-engineers classic literature into neural multi-speaker drama. Every sentence is dynamically assigned to character voices, scored with generative ambient soundscapes, and synchronized to the reading canvas in real time.'}
                     </p>
 
@@ -820,11 +821,19 @@ export default function NovelCatalog({
                   return (
                     <li
                       key={novel.id}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => onSelectNovel(novel.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onSelectNovel(novel.id);
+                        }
+                      }}
                       onMouseEnter={preloadNovelDetails}
                       onFocus={preloadNovelDetails}
                       onPointerDown={preloadNovelDetails}
-                      className="top10-card flex-shrink-0 flex items-center cursor-pointer group snap-start relative pl-12 sm:pl-16"
+                      className="top10-card flex-shrink-0 flex items-center cursor-pointer group snap-start relative pl-12 sm:pl-16 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-focus)] rounded-xl"
                     >
                       {/* Decorative Outline Rank Number */}
                       <span

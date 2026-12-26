@@ -399,7 +399,7 @@ export default function ProfileView({
           <div
             className={`p-3 rounded-xl text-xs font-medium border ${
               profileMsg.type === 'ok'
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                ? 'bg-[var(--bg-surface)] border-[var(--border-strong)] text-[var(--text-main)]'
                 : 'bg-[var(--danger)]/10 border-[var(--danger)]/30 text-[var(--danger)]'
             }`}
           >
@@ -600,7 +600,7 @@ export default function ProfileView({
                         {oa.provider_email || 'Linked'}
                       </p>
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase bg-[var(--bg-surface)] border border-[var(--border-strong)] text-[var(--text-main)]">
                       Linked
                     </span>
                   </div>
@@ -656,7 +656,7 @@ export default function ProfileView({
               {passwordMsg && (
                 <p
                   className={`text-xs font-medium ${
-                    passwordMsg.type === 'ok' ? 'text-emerald-400' : 'text-[var(--danger)]'
+                    passwordMsg.type === 'ok' ? 'text-[var(--text-main)]' : 'text-[var(--danger)]'
                   }`}
                 >
                   {passwordMsg.text}
@@ -700,7 +700,7 @@ export default function ProfileView({
               <div
                 className={`p-3 rounded-xl text-xs font-medium border ${
                   passkeyMsg.type === 'ok'
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+                    ? 'bg-[var(--bg-surface)] border-[var(--border-strong)] text-[var(--text-main)]'
                     : 'bg-[var(--danger)]/10 border-[var(--danger)]/30 text-[var(--danger)]'
                 }`}
               >

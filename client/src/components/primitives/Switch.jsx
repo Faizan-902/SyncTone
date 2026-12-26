@@ -57,8 +57,8 @@ export function Switch({
         />
         {/* Thumb */}
         <span
-          className={`absolute left-2.5 top-2.5 w-5 h-5 rounded-full bg-white shadow-xs transition-transform duration-200 ease-out-cubic ${
-            checked ? 'translate-x-5' : 'translate-x-0'
+          className={`absolute left-2.5 top-2.5 w-5 h-5 rounded-full shadow-xs transition-transform duration-200 ease-out-cubic ${
+            checked ? 'translate-x-5 bg-[var(--on-accent)]' : 'translate-x-0 bg-[var(--bg-card)] border border-[var(--border-subtle)]'
           }`}
         />
       </button>

@@ -44,7 +44,7 @@ export default class ErrorBoundary extends React.Component {
             <p className="text-sm theme-muted max-w-md leading-relaxed">
               {this.props.friendlyMessage || 'We encountered an unexpected issue in this section. Please try again.'}
             </p>
-            {this.state.error?.message && (
+            {import.meta.env.DEV && this.state.error?.message && (
               <details className="text-left text-[11px] font-mono text-[var(--text-sub)] mt-1 max-w-md w-full p-2.5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-xl">
                 <summary className="cursor-pointer select-none font-bold">Diagnostic info</summary>
                 <p className="mt-1 text-[var(--danger)] whitespace-pre-wrap break-words">{this.state.error.message}</p>
