@@ -4,6 +4,8 @@ import { api, ApiError } from '@/services/api';
 import { useAuth } from '@/hooks/useAuth';
 import { extractChaptersFromText, parseNovelFileClientSide } from '@/lib/ebookParser';
 import { sanitizeChaptersWithTtsDomCleaner } from '@/lib/ttsSanitizer';
+import { SYNOPSIS_MAX_LENGTH, truncateSynopsis, stripHtmlText } from '@/lib/segmentUtils';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import ParserConnectionPanel, { readStoredParserConfig } from '@/components/studio/ParserConnectionPanel';
 import {
   IconPlus,
@@ -34,6 +36,7 @@ export default function AddNovelModal({
   initialParserEngine,
 }) {
   const { user, isAuthenticated, isWriterOrAdmin, login, register } = useAuth();
+  const dialogTrapRef = useFocusTrap(isOpen, onClose);
   const [title, setTitle] = useState('');
   const [synopsis, setSynopsis] = useState('');
   const [channel, setChannel] = useState(() => (user?.role === 'admin' ? 'verified' : 'community'));
@@ -432,7 +435,7 @@ export default function AddNovelModal({
       const activeParserConfig = parserConfigRef.current || readStoredParserConfig();
       const res = await api.novels.create({
         title: title.trim(),
-        synopsis: synopsis.trim(),
+        synopsis: truncateSynopsis(stripHtmlText(synopsis)),
         channel,
         global_tone: globalTone.trim(),
         cover_object: coverObject || null,
@@ -450,8 +453,9 @@ export default function AddNovelModal({
 
         // If backend did not create chapters in batch, upload them sequentially
         if (!firstChapter && chaptersToSubmit.length > 0 && res.novel.id) {
-          try {
-            for (const ch of chaptersToSubmit) {
+          const failedChapters = [];
+          for (const ch of chaptersToSubmit) {
+            try {
               const upRes = await api.novels.uploadChapter(res.novel.id, {
                 title: ch.title,
                 text: ch.raw_text,
@@ -460,9 +464,16 @@ export default function AddNovelModal({
               if (!firstChapter && upRes?.chapter) {
                 firstChapter = upRes.chapter;
               }
+            } catch (upErr) {
+              console.warn('Chapter ingestion fallback notice:', upErr);
+              failedChapters.push(ch.chapter_number || ch.title || '?');
             }
-          } catch (upErr) {
-            console.warn('Chapter ingestion fallback notice:', upErr);
+          }
+          if (failedChapters.length > 0) {
+            setError(
+              `Novel created, but ${failedChapters.length} chapter(s) failed to upload (${failedChapters.slice(0, 5).join(', ')}). You can retry them from the novel page.`
+            );
+            return;
           }
         }
 
@@ -508,6 +519,7 @@ export default function AddNovelModal({
         }}
       >
         <m.div
+          ref={dialogTrapRef}
           className="w-full max-w-xl theme-surface rounded-2xl shadow-2xl border overflow-hidden max-h-[90vh] flex flex-col cursor-default"
           variants={panelVariants}
           initial="hidden"
@@ -692,7 +704,7 @@ export default function AddNovelModal({
                       {['EPUB', 'MOBI', 'AZW3', 'FB2', 'PDF', 'TXT', 'MD', 'HTML'].map((fmt) => (
                         <span
                           key={fmt}
-                          className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-white/5 border border-white/10 theme-muted"
+                          className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[var(--bg-surface)] border border-[var(--border-subtle)] theme-muted"
                         >
                           .{fmt.toLowerCase()}
                         </span>
@@ -714,7 +726,7 @@ export default function AddNovelModal({
                         <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-[var(--success)]/20 text-[var(--success)] border border-[var(--success)]/30">
                           {uploadedFile.format}
                         </span>
-                        <p className="text-xs font-bold text-white truncate max-w-[200px] sm:max-w-xs">
+                        <p className="text-xs font-bold text-[var(--text-main)] truncate max-w-[200px] sm:max-w-xs">
                           {uploadedFile.name}
                         </p>
                       </div>
@@ -755,7 +767,7 @@ export default function AddNovelModal({
                       {parsedChapters.map((ch, idx) => (
                         <div
                           key={ch.chapter_number || idx}
-                          className="p-2.5 rounded-xl bg-black/30 border border-white/10 text-xs space-y-1"
+                          className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs space-y-1"
                         >
                           <div className="flex items-center justify-between font-bold text-[var(--accent-text)]">
                             <span>{ch.title || `Chapter ${idx + 1}`}</span>
@@ -795,13 +807,13 @@ export default function AddNovelModal({
               aria-label="Toggle TTS prose cleaning"
               aria-checked={useTtsSanitizer}
               onClick={() => setUseTtsSanitizer((prev) => !prev)}
-              className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+              className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                 useTtsSanitizer ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]'
               }`}
             >
               <span
-                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                  useTtsSanitizer ? 'translate-x-4' : 'translate-x-0'
+                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full shadow ring-0 transition duration-200 ease-in-out ${
+                  useTtsSanitizer ? 'translate-x-4 bg-[var(--on-accent)]' : 'translate-x-0 bg-[var(--bg-card)]'
                 }`}
               />
             </button>
@@ -835,7 +847,9 @@ export default function AddNovelModal({
               onChange={(e) => setChannel(e.target.value)}
               className="w-full px-3.5 py-2.5 text-xs theme-card border rounded-xl focus:outline-none focus:border-[var(--border-focus)] transition"
             >
-              <option value="verified">Verified Channel (Production Cast)</option>
+              <option value="verified" disabled={user?.role !== 'admin'}>
+                Verified Channel (Production Cast){user?.role !== 'admin' ? ' (Admin Only)' : ''}
+              </option>
               <option value="community">Community Channel</option>
             </select>
           </div>
@@ -857,12 +871,18 @@ export default function AddNovelModal({
 
           {/* Synopsis Textarea */}
           <div>
-            <label htmlFor="novel-modal-synopsis" className="block text-xs font-semibold theme-sub uppercase tracking-wider mb-1.5 font-mono">
-              Synopsis
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <label htmlFor="novel-modal-synopsis" className="block text-xs font-semibold theme-sub uppercase tracking-wider font-mono">
+                Synopsis
+              </label>
+              <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                {synopsis.length}/{SYNOPSIS_MAX_LENGTH}
+              </span>
+            </div>
             <textarea
               id="novel-modal-synopsis"
               rows={3}
+              maxLength={SYNOPSIS_MAX_LENGTH}
               value={synopsis}
               onChange={(e) => setSynopsis(e.target.value)}
               placeholder="Brief summary or description of the story..."
@@ -1013,7 +1033,7 @@ export default function AddNovelModal({
             <input
               ref={customCoverInputRef}
               type="file"
-              accept="image/png,image/jpeg,image/webp,image/gif"
+              accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
               className="hidden"
               onChange={handleCustomCoverUpload}
             />

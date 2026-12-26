@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { LazyMotion, domAnimation, m, useReducedMotion } from 'framer-motion';
 import { api, ApiError } from '@/services/api';
 import { sanitizeTextWithTtsDomCleaner } from '@/lib/ttsSanitizer';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { IconUpload, IconX } from '@/components/layout/icons';
 
 export default function UploadChapterModal({ isOpen, novel, onClose, onChapterUploaded }) {
@@ -13,6 +14,7 @@ export default function UploadChapterModal({ isOpen, novel, onClose, onChapterUp
   const [error, setError] = useState(null);
 
   const triggerRef = useRef(null);
+  const dialogRef = useFocusTrap(isOpen && Boolean(novel), onClose);
   const prefersReduced = useReducedMotion();
 
   const backdropVariants = { hidden: { opacity: 0 }, visible: { opacity: 1 } };
@@ -84,6 +86,7 @@ export default function UploadChapterModal({ isOpen, novel, onClose, onChapterUp
         }}
       >
         <m.div
+          ref={dialogRef}
           className="w-full max-w-xl bg-[var(--bg-card)] rounded-2xl shadow-2xl border border-[var(--border-strong)] overflow-hidden cursor-default"
           variants={panelVariants}
           initial="hidden"
@@ -182,13 +185,13 @@ export default function UploadChapterModal({ isOpen, novel, onClose, onChapterUp
               data-testid="chapter-tts-sanitizer-toggle"
               aria-checked={useTtsSanitizer}
               onClick={() => setUseTtsSanitizer((prev) => !prev)}
-              className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+              className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                 useTtsSanitizer ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]'
               }`}
             >
               <span
-                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                  useTtsSanitizer ? 'translate-x-4' : 'translate-x-0'
+                className={`pointer-events-none inline-block h-4 w-4 transform rounded-full shadow ring-0 transition duration-200 ease-in-out ${
+                  useTtsSanitizer ? 'translate-x-4 bg-[var(--on-accent)]' : 'translate-x-0 bg-[var(--bg-card)]'
                 }`}
               />
             </button>

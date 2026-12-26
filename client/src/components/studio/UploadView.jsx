@@ -11,6 +11,7 @@ import {
 } from '@/components/studio/VoicesView';
 import ParserConnectionPanel from '@/components/studio/ParserConnectionPanel';
 import NovelCover from '@/components/catalog/NovelCover';
+import { SYNOPSIS_MAX_LENGTH, truncateSynopsis, stripHtmlText } from '@/lib/segmentUtils';
 import {
   IconUpload,
   IconBook,
@@ -241,12 +242,13 @@ export default function UploadView({
 
     try {
       const ext = selectedFile.name.split('.').pop().toLowerCase();
+      const clientOnlyFormats = new Set(['mobi', 'azw', 'azw3', 'kf8', 'fb2', 'fbz']);
       const activeParserEngine = parserEngineRef.current || 'heuristic';
       const activeParserConfig = parserConfigRef.current || readStoredParserConfig();
       let extractedData = null;
 
-      // Run backend parser first across all 4 engines (heuristic, gemini, ollama, unlimited-ocr)
-      if (typeof api.novels?.parseFile === 'function') {
+      // Run backend parser first for server-supported formats
+      if (!clientOnlyFormats.has(ext) && typeof api.novels?.parseFile === 'function') {
         setParseProgress(`Extracting & attributing manuscript via ${activeParserEngine}...`);
         try {
           const formData = new FormData();
@@ -257,6 +259,10 @@ export default function UploadView({
           }
           extractedData = await api.novels.parseFile(formData, activeParserEngine, activeParserConfig);
         } catch (uploadErr) {
+          const status = uploadErr?.status;
+          if (status === 400 || status === 413 || status === 429) {
+            throw uploadErr;
+          }
           if (selectedFile.size < 50 * 1024 * 1024) {
             try {
               const base64 = await readFileAsBase64(selectedFile);
@@ -270,7 +276,12 @@ export default function UploadView({
                 activeParserEngine,
                 activeParserConfig
               );
-            } catch (_) {}
+            } catch (base64Err) {
+              const bStatus = base64Err?.status;
+              if (bStatus === 400 || bStatus === 413 || bStatus === 429) {
+                throw base64Err;
+              }
+            }
           }
         }
       }
@@ -279,54 +290,48 @@ export default function UploadView({
         if (ext === 'pdf') {
           setParseProgress('Extracting text chapters via PDF.js...');
           extractedData = await parsePdfWithPdfJs(selectedFile, api.novels.uploadAsset);
-        } else if (['epub', 'mobi', 'azw3', 'fb2'].includes(ext)) {
+        } else if (['epub', 'mobi', 'azw', 'azw3', 'kf8', 'fb2', 'fbz'].includes(ext)) {
           setParseProgress('Extracting book structure via Foliate parser...');
           extractedData = await parseEbookWithFoliate(selectedFile, api.novels.uploadAsset);
         } else {
           // Plain text / markdown fallback
           setParseProgress('Parsing plain text chapters...');
           const text = await selectedFile.text();
-          const rawChapters = text.split(/(?=^Chapter\s+\d+|^PART\s+\d+|^BOOK\s+\d+)/gmi);
+          const rawChapters = text.split(/(?=^Chapter\s+\d+|^PART\s+\d+|^BOOK\s+\d+)/gmi).map((c) => c.trim()).filter(Boolean);
           extractedData = {
             title: selectedFile.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' '),
             author: user?.username || 'SyncTone Author',
-            chapters: rawChapters.map((ch, idx) => {
-              const body = ch.trim() || 'Chapter text preview.';
-              return {
-                chapter_number: idx + 1,
-                title: `Chapter ${idx + 1}`,
-                raw_text: body,
-                text: body,
-                content: body,
-              };
-            }),
+            chapters: rawChapters.map((body, idx) => ({
+              chapter_number: idx + 1,
+              title: `Chapter ${idx + 1}`,
+              raw_text: body,
+              text: body,
+              content: body,
+            })),
           };
         }
       }
 
       if (extractedData) {
-        if (extractedData.title && !title) setTitle(extractedData.title);
-        if (extractedData.synopsis && !synopsis) setSynopsis(extractedData.synopsis);
+        if (extractedData.title) setTitle((prev) => prev || extractedData.title);
+        if (extractedData.synopsis) setSynopsis((prev) => prev || extractedData.synopsis);
         if (extractedData.cover_object) setCoverUrl(extractedData.cover_object);
-        const resolvedChapters =
-          Array.isArray(extractedData.chapters) && extractedData.chapters.length > 0
-            ? extractedData.chapters
-            : [
-                { chapter_number: 1, title: 'Chapter 1', raw_text: 'Extracted chapter prose.', text: 'Extracted chapter prose.', content: 'Extracted chapter prose.' },
-              ];
-        setParsedChapters(resolvedChapters);
-        setParsedCharacters(normalizeParsedCharacters(extractedData.characters, resolvedChapters));
+        const resolvedChapters = Array.isArray(extractedData.chapters)
+          ? extractedData.chapters.filter((ch) => String(ch?.raw_text || ch?.text || ch?.content || '').trim().length > 0)
+          : [];
+        if (resolvedChapters.length === 0) {
+          setParsedChapters([]);
+          setParseError('No readable chapter text could be extracted from this file. Please try another file or paste the text directly.');
+        } else {
+          setParsedChapters(resolvedChapters);
+          setParsedCharacters(normalizeParsedCharacters(extractedData.characters, resolvedChapters));
+        }
       }
     } catch (err) {
       console.warn('[Upload Studio Parser Warning]:', err);
-      setParseError(err.message || 'Could not parse manuscript automatically. You can still enter details manually.');
-      // Graceful fallback
-      if (!title) setTitle(selectedFile.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' '));
-      if (parsedChapters.length === 0) {
-        setParsedChapters([
-          { chapter_number: 1, title: 'Chapter 1', raw_text: 'Manual manuscript upload.', text: 'Manual manuscript upload.', content: 'Manual manuscript upload.' },
-        ]);
-      }
+      setParseError(err.message || 'Could not parse manuscript. Please check the file format and try again.');
+      setTitle((prev) => prev || selectedFile.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' '));
+      setParsedChapters([]);
       setParsedCharacters((prev) => (prev.length > 0 ? prev : normalizeParsedCharacters([])));
     } finally {
       setIsParsing(false);
@@ -445,7 +450,7 @@ export default function UploadView({
       const activeParserConfig = parserConfigRef.current || readStoredParserConfig();
       const payload = {
         title: title.trim(),
-        synopsis: synopsis.trim() || 'Dramatic multi-voice audio adaptation.',
+        synopsis: truncateSynopsis(stripHtmlText(synopsis)) || 'Dramatic multi-voice audio adaptation.',
         global_tone: globalTone,
         channel,
         portfolio_source: 'manual',
@@ -577,7 +582,7 @@ export default function UploadView({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".epub,.pdf,.txt,.mobi,.azw3,.fb2"
+            accept=".epub,.pdf,.txt,.md,.html,.htm,.mobi,.azw,.azw3,.kf8,.fb2,.fbz"
             onChange={handleFileChange}
             className="hidden"
           />
@@ -706,12 +711,18 @@ export default function UploadView({
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor="upload-novel-synopsis" className="text-xs font-mono uppercase text-[var(--text-sub)]">
-            Synopsis / Editorial Blurb
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="upload-novel-synopsis" className="text-xs font-mono uppercase text-[var(--text-sub)]">
+              Synopsis / Editorial Blurb
+            </label>
+            <span className="text-[11px] font-mono text-[var(--text-muted)]">
+              {synopsis.length}/{SYNOPSIS_MAX_LENGTH}
+            </span>
+          </div>
           <textarea
             id="upload-novel-synopsis"
             rows={3}
+            maxLength={SYNOPSIS_MAX_LENGTH}
             value={synopsis}
             onChange={(e) => setSynopsis(e.target.value)}
             placeholder="A short overview of the narrative for catalog readers and listeners..."
@@ -743,7 +754,7 @@ export default function UploadView({
                 <input
                   ref={coverInputRef}
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                   onChange={handleCoverUpload}
                   className="hidden"
                 />

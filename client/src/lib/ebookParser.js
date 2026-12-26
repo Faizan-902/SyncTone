@@ -387,6 +387,25 @@ export async function parseEbookWithFoliate(file, uploadAssetFn) {
       configure({ useWebWorkers: false });
       const reader = new ZipReader(new BlobReader(file));
       const entries = await reader.getEntries();
+      // Zip-bomb / archive safety guards (ST-08)
+      if (entries.length > 2000) {
+        throw new Error(`Archive rejected: too many entries (${entries.length} > 2000).`);
+      }
+      let totalUncompressed = 0;
+      for (const entry of entries) {
+        const size = entry.uncompressedSize || 0;
+        const compressed = entry.compressedSize || 0;
+        if (size > 25 * 1024 * 1024) {
+          throw new Error(`Archive rejected: entry "${entry.filename}" exceeds 25 MB limit.`);
+        }
+        if (compressed > 0 && size / compressed > 100 && size > 1024 * 1024) {
+          throw new Error(`Archive rejected: suspicious compression ratio in "${entry.filename}".`);
+        }
+        totalUncompressed += size;
+        if (totalUncompressed > 150 * 1024 * 1024) {
+          throw new Error('Archive rejected: total uncompressed size exceeds 150 MB limit.');
+        }
+      }
       const map = new Map(entries.map((entry) => [entry.filename, entry]));
       const load = (f) => (name, ...args) => (map.has(name) ? f(map.get(name), ...args) : null);
       const loadText = load((entry) => entry.getData(new TextWriter()));
@@ -921,9 +940,14 @@ async function extractPdfDocumentData(pdfDoc, file, uploadAssetFn) {
     }
   }
 
-  // Extract page texts
+  // Extract page texts (capped to prevent runaway browser memory on huge PDFs)
+  const MAX_PDF_PAGES = 1500;
+  const pageLimit = Math.min(pdfDoc.numPages, MAX_PDF_PAGES);
+  if (pdfDoc.numPages > MAX_PDF_PAGES) {
+    console.warn(`[parsePdfWithPdfJs] PDF has ${pdfDoc.numPages} pages; processing first ${MAX_PDF_PAGES}.`);
+  }
   const pageTexts = [];
-  for (let p = 1; p <= pdfDoc.numPages; p++) {
+  for (let p = 1; p <= pageLimit; p++) {
     try {
       const page = await pdfDoc.getPage(p);
       const content = await page.getTextContent();
