@@ -124,7 +124,7 @@ router.get('/novels', async (req, res) => {
  * Supports both multipart/form-data ("file") and JSON ({ file_name, file_base64 }).
  * No authentication required to preview/parse within the upload modal.
  */
-router.post('/novels/parse-file', uploadParseLimiter, upload.single('file'), async (req, res) => {
+router.post('/novels/parse-file', uploadParseLimiter, authenticateUser, upload.single('file'), async (req, res) => {
   let tmpPath = null;
   let shouldUnlink = false;
   if (activeParseJobs >= MAX_CONCURRENT_PARSE_JOBS) {
@@ -170,6 +170,9 @@ router.post('/novels/parse-file', uploadParseLimiter, upload.single('file'), asy
       if (decodedBuf.length === 0) {
         return res.status(400).json({ error: 'Decoded file_base64 payload is empty.' });
       }
+      if (decodedBuf.length > 50 * 1024 * 1024) {
+        return res.status(413).json({ error: 'Decoded file_base64 payload exceeds 50 MB limit.' });
+      }
       fs.writeFileSync(tmpPath, decodedBuf);
       originalName = safeReqName;
       shouldUnlink = true;
@@ -185,7 +188,29 @@ router.post('/novels/parse-file', uploadParseLimiter, upload.single('file'), asy
           typeof req.body.parser_config === 'string'
             ? JSON.parse(req.body.parser_config)
             : req.body.parser_config;
-      } catch (_) {}
+      } catch (_) {
+        return res.status(400).json({ error: 'Malformed parser_config JSON.' });
+      }
+      if (inlineParserConfig && typeof inlineParserConfig === 'object') {
+        const inlineOllamaUrl = inlineParserConfig?.ollama?.url;
+        if (inlineOllamaUrl !== undefined && inlineOllamaUrl !== '') {
+          const ok = typeof statusRouter.assertSafeHttpUrl === 'function'
+            ? await statusRouter.assertSafeHttpUrl(inlineOllamaUrl)
+            : false;
+          if (!ok) {
+            return res.status(400).json({ error: 'Invalid or disallowed Ollama URL in parser_config.' });
+          }
+        }
+        const inlineOcrUrl = inlineParserConfig?.ocr?.baseUrl || inlineParserConfig?.['unlimited-ocr']?.baseUrl;
+        if (inlineOcrUrl !== undefined && inlineOcrUrl !== '') {
+          const ok = typeof statusRouter.assertSafeHttpUrl === 'function'
+            ? await statusRouter.assertSafeHttpUrl(inlineOcrUrl)
+            : false;
+          if (!ok) {
+            return res.status(400).json({ error: 'Invalid or disallowed Vision OCR baseUrl in parser_config.' });
+          }
+        }
+      }
     }
     const effectiveParserConfig = {
       ...savedParserConfig,
@@ -282,10 +307,10 @@ router.post('/novels/upload-asset', uploadParseLimiter, authenticateUser, upload
     let buffer = null;
     if (req.file) {
       const rawExt = path.extname(req.file.originalname || '').toLowerCase();
-      if (rawExt && !ALLOWED_IMAGE_EXTS.has(rawExt)) {
+      if (!rawExt || !ALLOWED_IMAGE_EXTS.has(rawExt)) {
         return res.status(400).json({ error: 'Only .jpg, .jpeg, .png, or .webp image files are allowed.' });
       }
-      ext = rawExt === '.jpeg' ? '.jpg' : (rawExt || '.jpg');
+      ext = rawExt === '.jpeg' ? '.jpg' : rawExt;
       buffer = fs.readFileSync(req.file.path);
     } else if (req.body && typeof req.body.data_url === 'string') {
       const m = req.body.data_url.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$/i);
@@ -366,8 +391,8 @@ router.post('/novels', uploadParseLimiter, authenticateUser, async (req, res) =>
     if (global_tone !== null && global_tone !== undefined && (typeof global_tone !== 'string' || global_tone.length > 100)) {
       return res.status(400).json({ error: 'global_tone must be a string of at most 100 characters.' });
     }
-    if (synopsis !== null && synopsis !== undefined && typeof synopsis !== 'string') {
-      return res.status(400).json({ error: 'synopsis must be a string.' });
+    if (synopsis !== null && synopsis !== undefined && (typeof synopsis !== 'string' || synopsis.length > 5000)) {
+      return res.status(400).json({ error: 'synopsis must be a string of at most 5000 characters.' });
     }
 
     // Prevent IDOR: non-admins cannot specify another user's added_by
@@ -425,6 +450,20 @@ router.post('/novels', uploadParseLimiter, authenticateUser, async (req, res) =>
         throw { status: 400, message: `User with id '${added_by}' does not exist.` };
       }
 
+      const normalizedTitle = title.trim();
+      // Serialize concurrent creations of the same novel title
+      await client.query('SELECT pg_advisory_xact_lock(hashtext(LOWER($1)))', [normalizedTitle]);
+      const existingNovel = await client.query(
+        'SELECT id, title FROM novels WHERE LOWER(TRIM(title)) = LOWER($1) LIMIT 1',
+        [normalizedTitle]
+      );
+      if (existingNovel.rows.length > 0) {
+        throw {
+          status: 409,
+          message: `Novel "${existingNovel.rows[0].title}" already exists in the database.`,
+        };
+      }
+
       const initialStatus = Array.isArray(rawChapters) && rawChapters.length > 0 ? 'published' : 'draft';
       const query = `
         INSERT INTO novels (title, synopsis, channel, status, added_by, global_tone, cover_object)
@@ -433,7 +472,7 @@ router.post('/novels', uploadParseLimiter, authenticateUser, async (req, res) =>
       `;
 
       const result = await client.query(query, [
-        title.trim(),
+        normalizedTitle,
         synopsis ? synopsis.trim() : '',
         normalizedChannel,
         initialStatus,
@@ -791,10 +830,16 @@ router.post('/novels', uploadParseLimiter, authenticateUser, async (req, res) =>
       await client.query('COMMIT');
       invalidateNovelsCache();
 
+      const isTruncated = Array.isArray(rawChapters) && rawChapters.length > 500;
+      const skippedChapters = isTruncated ? rawChapters.length - 500 : 0;
+
       return res.status(201).json({
-        message: 'Novel created successfully',
+        message: isTruncated
+          ? `Novel created successfully (truncated to first 500 of ${rawChapters.length} chapters)`
+          : 'Novel created successfully',
         novel: createdNovel,
         chapters: createdChapters,
+        ...(isTruncated ? { truncated: true, skipped_chapters: skippedChapters } : {}),
         job: {
           ...createdJob,
           novel_id: createdNovel.id,

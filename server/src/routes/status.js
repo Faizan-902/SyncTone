@@ -1,6 +1,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const dns = require('dns').promises;
 const { Router } = require('express');
 const { ttsEngine } = require('../engine/ttsEngine');
 const { attributionEngine } = require('../engine/attribution');
@@ -192,6 +193,22 @@ function validateHttpUrl(value) {
   }
 }
 
+async function assertSafeHttpUrl(value) {
+  if (!validateHttpUrl(value)) return false;
+  try {
+    const parsed = new URL(String(value || ''));
+    const hostname = String(parsed.hostname || '').replace(/^\[|\]$/g, '');
+    const results = await dns.lookup(hostname, { all: true, verbatim: true });
+    if (!Array.isArray(results) || results.length === 0) return false;
+    for (const entry of results) {
+      if (isDisallowedSsrfHostname(entry.address)) return false;
+    }
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 function redactParserConfig(cfg) {
   return {
     ...cfg,
@@ -212,7 +229,7 @@ router.get('/status/parser-config', (_req, res) => {
 });
 
 // POST /api/status/parser-config
-router.post('/status/parser-config', uploadParseLimiter, authenticateUser, (req, res) => {
+router.post('/status/parser-config', uploadParseLimiter, authenticateUser, requireRole('admin'), (req, res) => {
   try {
     const payload = req.body && typeof req.body === 'object' ? req.body : {};
     const incomingOllamaUrl = payload?.ollama?.url;
@@ -237,7 +254,7 @@ router.post('/status/parser-config', uploadParseLimiter, authenticateUser, (req,
 });
 
 // POST /api/status/parser-test
-router.post('/status/parser-test', uploadParseLimiter, authenticateUser, async (req, res) => {
+router.post('/status/parser-test', uploadParseLimiter, authenticateUser, requireRole('admin'), async (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const rawEngine = String(body.engine || body.activeEngine || '').trim().toLowerCase();
   if (!rawEngine || !VALID_ENGINES.has(rawEngine)) {
@@ -312,11 +329,14 @@ router.post('/status/parser-test', uploadParseLimiter, authenticateUser, async (
   if (engine === 'ollama') {
     const url = String(engCfg.url || saved.ollama.url || 'http://localhost:11434').trim().replace(/\/+$/, '');
     const model = String(engCfg.model || saved.ollama.model || 'llama3:8b').trim();
-    if (!validateHttpUrl(url)) {
-      return res.status(400).json({ ok: false, engine: 'ollama', reachable: false, error: 'Invalid Ollama URL' });
+    if (!(await assertSafeHttpUrl(url))) {
+      return res.status(400).json({ ok: false, engine: 'ollama', reachable: false, error: 'Invalid or disallowed Ollama URL' });
     }
     try {
-      const resp = await fetch(`${url}/api/tags`, { signal: AbortSignal.timeout(4000) });
+      const resp = await fetch(`${url}/api/tags`, {
+        signal: AbortSignal.timeout(4000),
+        redirect: 'manual',
+      });
       if (!resp.ok) {
         return res.json({
           ok: false,
@@ -355,11 +375,14 @@ router.post('/status/parser-test', uploadParseLimiter, authenticateUser, async (
   // engine === 'ocr'
   const baseUrl = String(engCfg.baseUrl || saved.ocr.baseUrl || 'http://localhost:8000/v1').trim().replace(/\/+$/, '');
   const model = String(engCfg.model || saved.ocr.model || 'baidu/Unlimited-OCR').trim();
-  if (!validateHttpUrl(baseUrl)) {
-    return res.status(400).json({ ok: false, engine: 'ocr', reachable: false, error: 'Invalid Vision OCR baseUrl' });
+  if (!(await assertSafeHttpUrl(baseUrl))) {
+    return res.status(400).json({ ok: false, engine: 'ocr', reachable: false, error: 'Invalid or disallowed Vision OCR baseUrl' });
   }
   try {
-    const resp = await fetch(`${baseUrl}/models`, { signal: AbortSignal.timeout(4000) });
+    const resp = await fetch(`${baseUrl}/models`, {
+      signal: AbortSignal.timeout(4000),
+      redirect: 'manual',
+    });
     if (!resp.ok) {
       return res.json({
         ok: false,
@@ -452,5 +475,7 @@ router.get('/status/models', async (req, res) => {
 router.loadParserConfig = loadParserConfig;
 router.saveParserConfig = saveParserConfig;
 router.getParserConfigPath = () => PARSER_CONFIG_PATH;
+router.validateHttpUrl = validateHttpUrl;
+router.assertSafeHttpUrl = assertSafeHttpUrl;
 
 module.exports = router;

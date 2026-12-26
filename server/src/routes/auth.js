@@ -262,7 +262,13 @@ async function verifyNeonAuthJwt(tokenStr) {
   }
   if (payload.iss) {
     const expectedIssOrigin = new URL(neonBase).origin;
-    if (!String(payload.iss).startsWith(expectedIssOrigin)) {
+    let tokenIssOrigin = null;
+    try {
+      tokenIssOrigin = new URL(String(payload.iss)).origin;
+    } catch (_) {
+      throw new Error('Invalid Neon Auth token issuer.');
+    }
+    if (tokenIssOrigin !== expectedIssOrigin) {
       throw new Error('Invalid Neon Auth token issuer.');
     }
   }

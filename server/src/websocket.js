@@ -33,6 +33,16 @@ function setupWebSocketServer(server) {
     const match = url.match(/^\/api\/ws\/progress\/([^/?]+)/);
 
     if (match) {
+      const origin = request.headers.origin;
+      if (origin && process.env.NODE_ENV === 'production') {
+        const { config } = require('./config');
+        const allowed = Array.isArray(config.corsOrigins) ? config.corsOrigins : [];
+        if (allowed.length > 0 && !allowed.includes(origin)) {
+          socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+          socket.destroy();
+          return;
+        }
+      }
       const chapterId = match[1];
       wss.handleUpgrade(request, socket, head, (ws) => {
         wss.emit('connection', ws, request, chapterId);

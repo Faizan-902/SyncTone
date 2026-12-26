@@ -108,7 +108,10 @@ const config = {
   jwtSecret: resolvedJwtSecret,
   lowMemoryMode: process.env.LOW_MEMORY_MODE === 'true' || IS_VERCEL,
   corsOrigins: parseCorsOrigins(process.env.CORS_ORIGINS),
-  allowVercelPreviews: process.env.ALLOW_VERCEL_PREVIEWS !== 'false',
+  allowVercelPreviews:
+    process.env.NODE_ENV === 'production' || IS_VERCEL
+      ? process.env.ALLOW_VERCEL_PREVIEWS === 'true'
+      : process.env.ALLOW_VERCEL_PREVIEWS !== 'false',
   cookieSameSite: (process.env.COOKIE_SAMESITE || 'lax').toLowerCase(),
   cookieDomain: process.env.COOKIE_DOMAIN || undefined,
 
@@ -121,7 +124,10 @@ const config = {
     (process.env.PG_SSL === 'true' ||
       /[?&]sslmode=(require|verify-full|verify-ca)/i.test(process.env.DATABASE_URL || '') ||
       /\.(supabase\.(co|com)|neon\.tech)/i.test(process.env.DATABASE_URL || '')),
-  pgSslRejectUnauthorized: process.env.PG_SSL_REJECT_UNAUTHORIZED === 'true',
+  pgSslRejectUnauthorized:
+    process.env.NODE_ENV === 'production' || IS_VERCEL
+      ? process.env.PG_SSL_REJECT_UNAUTHORIZED !== 'false'
+      : process.env.PG_SSL_REJECT_UNAUTHORIZED === 'true',
   mongoUri:
     process.env.MONGO_URI ||
     'mongodb://synctone_user:synctone_pass@localhost:27017/synctone?authSource=admin',

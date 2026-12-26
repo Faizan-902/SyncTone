@@ -23,7 +23,10 @@ const {
 } = require('./unlimitedOcrParser');
 
 function getParserConfigPath() {
-  return path.join(config.paths.outputDir, 'parser_config.json');
+  if (process.env.VERCEL) {
+    return path.join(require('os').tmpdir(), 'synctone-config', 'parser_config.json');
+  }
+  return path.resolve(__dirname, '../../../data/parser_config.json');
 }
 
 function normalizeEngineName(engine) {
