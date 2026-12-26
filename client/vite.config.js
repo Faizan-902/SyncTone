@@ -62,7 +62,7 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/api/, /^\/static/],
         runtimeCaching: [
           {
-            urlPattern: /^\/api\/.*/i,
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
             handler: 'NetworkOnly',
           },
           {
@@ -77,7 +77,9 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: /^\/static\/(?!.*\.(opus|mp3|wav|m4a|ogg|webm|flac)(\?.*)?$).*/i,
+            urlPattern: ({ url }) =>
+              url.pathname.startsWith('/static/') &&
+              !/\.(opus|mp3|wav|m4a|ogg|webm|flac)$/i.test(url.pathname),
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'static-assets',

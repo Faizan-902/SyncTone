@@ -192,6 +192,7 @@ describe('Milestone 5 — Playback Resume & Progress Persistence', () => {
     try {
       const timeline = [
         { order: 1, segment_id: 1, start_ms: 0, end_ms: 10000, text: 'Hello world, this is a test sentence.' },
+        { order: 2, segment_id: 2, start_ms: 10000, end_ms: 20000, text: 'Second segment after resume.' },
       ];
       const { result } = renderHook(() => useAudioSync(timeline));
 
@@ -223,6 +224,56 @@ describe('Milestone 5 — Playback Resume & Progress Persistence', () => {
       expect(playCalls).toBe(2);
       expect(fakeAudio.currentTime).toBe(4.25);
       expect(srcSetCount).toBe(1);
+
+      // Segment end after resume MUST still advance to segment 2 (proves myGen stayed valid)
+      expect(typeof fakeAudio.onended).toBe('function');
+      act(() => {
+        fakeAudio.onended();
+      });
+      expect(result.current.activeSegmentId).toBe(2);
+    } finally {
+      global.Audio = OriginalAudio;
+    }
+  });
+
+  it('stress: handles 100 rapid play/pause toggles without losing segment or throwing', async () => {
+    const fakeAudio = {
+      _src: '',
+      currentTime: 0,
+      duration: 10,
+      ended: false,
+      playbackRate: 1,
+      volume: 1,
+      muted: false,
+      readyState: 4,
+      get src() { return this._src; },
+      set src(val) { this._src = val; },
+      play: vi.fn(() => Promise.resolve()),
+      pause: vi.fn(),
+      addEventListener: vi.fn(),
+    };
+    const OriginalAudio = global.Audio;
+    global.Audio = vi.fn(() => fakeAudio);
+    try {
+      const timeline = [
+        { order: 1, segment_id: 1, start_ms: 0, end_ms: 10000, text: 'Rapid toggle test sentence.' },
+      ];
+      const { result } = renderHook(() => useAudioSync(timeline));
+      act(() => {
+        result.current.togglePlaybackMode('tts');
+      });
+      for (let i = 0; i < 100; i += 1) {
+        act(() => {
+          if (i % 2 === 0) {
+            result.current.play();
+            fakeAudio.currentTime = 2.5;
+          } else {
+            result.current.pause();
+          }
+        });
+      }
+      expect(result.current.activeSegmentId).toBe(1);
+      expect(fakeAudio.currentTime).toBe(2.5);
     } finally {
       global.Audio = OriginalAudio;
     }

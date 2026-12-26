@@ -229,15 +229,15 @@ router.get('/status/parser-config', (_req, res) => {
 });
 
 // POST /api/status/parser-config
-router.post('/status/parser-config', uploadParseLimiter, authenticateUser, requireRole('admin'), (req, res) => {
+router.post('/status/parser-config', uploadParseLimiter, authenticateUser, requireRole('admin'), async (req, res) => {
   try {
     const payload = req.body && typeof req.body === 'object' ? req.body : {};
     const incomingOllamaUrl = payload?.ollama?.url;
-    if (incomingOllamaUrl !== undefined && incomingOllamaUrl !== '' && !validateHttpUrl(incomingOllamaUrl)) {
+    if (incomingOllamaUrl !== undefined && incomingOllamaUrl !== '' && !(await assertSafeHttpUrl(incomingOllamaUrl))) {
       return res.status(400).json({ ok: false, error: 'Invalid or disallowed Ollama URL; must start with http:// or https://' });
     }
     const incomingOcrUrl = payload?.ocr?.baseUrl || payload?.['unlimited-ocr']?.baseUrl;
-    if (incomingOcrUrl !== undefined && incomingOcrUrl !== '' && !validateHttpUrl(incomingOcrUrl)) {
+    if (incomingOcrUrl !== undefined && incomingOcrUrl !== '' && !(await assertSafeHttpUrl(incomingOcrUrl))) {
       return res.status(400).json({ ok: false, error: 'Invalid or disallowed Vision OCR baseUrl; must start with http:// or https://' });
     }
 

@@ -12,16 +12,31 @@ const FOCUSABLE_SELECTOR =
 export function useFocusTrap(isOpen, onClose) {
   const containerRef = useRef(null);
   const previousActiveRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
 
     previousActiveRef.current = typeof document !== 'undefined' ? document.activeElement : null;
 
+    // Move initial focus into the dialog on open
+    const focusTimer = setTimeout(() => {
+      if (containerRef.current && !containerRef.current.contains(document.activeElement)) {
+        const focusables = containerRef.current.querySelectorAll(FOCUSABLE_SELECTOR);
+        if (focusables.length > 0) {
+          focusables[0].focus();
+        }
+      }
+    }, 0);
+
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        onClose?.();
+        onCloseRef.current?.();
         return;
       }
 
@@ -46,6 +61,7 @@ export function useFocusTrap(isOpen, onClose) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
+      clearTimeout(focusTimer);
       window.removeEventListener('keydown', handleKeyDown);
       if (previousActiveRef.current && typeof previousActiveRef.current.focus === 'function') {
         try {
@@ -53,7 +69,7 @@ export function useFocusTrap(isOpen, onClose) {
         } catch (_) {}
       }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   return containerRef;
 }

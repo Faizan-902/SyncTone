@@ -309,7 +309,9 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
   // Stop (or preserve-position pause) any active Web Speech or secondary audio
   const stopSpeech = useCallback((options = {}) => {
     const preservePause = Boolean(options && options.preservePause);
-    speechGenRef.current += 1;
+    if (!preservePause) {
+      speechGenRef.current += 1;
+    }
     speechCancelledRef.current = true;
     if (ttsRafRef.current) {
       cancelAnimationFrame(ttsRafRef.current);
@@ -783,14 +785,12 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
         secondaryAudioRef.current.currentTime > 0
       ) {
         const secAudio = secondaryAudioRef.current;
-        const pausedMeta = pausedSecAudioMetaRef.current;
         const matchesUrl =
-          secAudio.src === pausedMeta.src ||
           secAudio.src === desiredSrc ||
-          secAudio.src.endsWith(speakUrl);
+          (Boolean(speakUrl) && secAudio.src.endsWith(speakUrl));
         if (matchesUrl) {
           speechCancelledRef.current = false;
-          const myGen = ++speechGenRef.current;
+          const activeGen = speechGenRef.current;
           pausedSecAudioMetaRef.current = null;
           secAudio.playbackRate = playbackRateRef.current || 1.0;
           secAudio.volume = volumeRef.current;
@@ -798,8 +798,8 @@ export function useAudioSync(timeline = [], onSegmentChangeOrOptions = null, may
           const playPromise = secAudio.play();
           if (playPromise && typeof playPromise.then === 'function') {
             playPromise.catch(() => {
-              if (myGen !== speechGenRef.current || speechCancelledRef.current) return;
-              speakWithSpeechSynthesis(effectiveEntry, targetSegId, myGen);
+              if (activeGen !== speechGenRef.current || speechCancelledRef.current) return;
+              speakWithSpeechSynthesis(effectiveEntry, targetSegId, activeGen);
             });
           }
           return;

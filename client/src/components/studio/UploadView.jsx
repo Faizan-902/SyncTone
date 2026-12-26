@@ -260,7 +260,7 @@ export default function UploadView({
           extractedData = await api.novels.parseFile(formData, activeParserEngine, activeParserConfig);
         } catch (uploadErr) {
           const status = uploadErr?.status;
-          if (status === 400 || status === 413 || status === 429) {
+          if (status === 400 || status === 401 || status === 403 || status === 413 || status === 429) {
             throw uploadErr;
           }
           if (selectedFile.size < 50 * 1024 * 1024) {
