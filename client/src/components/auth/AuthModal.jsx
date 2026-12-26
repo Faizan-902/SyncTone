@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { LazyMotion, domAnimation, m, useReducedMotion } from 'framer-motion';
 import { useAuth } from '@/hooks/useAuth';
+import { useFocusTrap } from '@/hooks/useFocusTrap';
 import { isWebAuthnSupported } from '@/lib/webauthn';
 import NovelCover from '@/components/catalog/NovelCover';
 import { IconSyncToneLogo, IconX, IconShield } from '@/components/layout/icons';
@@ -51,11 +52,14 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
 
-  const modalRef = useRef(null);
   const emailInputRef = useRef(null);
   const usernameInputRef = useRef(null);
   const triggerRef = useRef(null);
   const prefersReduced = useReducedMotion();
+  const busy = isSubmitting || passkeyBusy;
+  const focusTrapRef = useFocusTrap(isOpen, () => {
+    if (!busy) handleClose();
+  });
 
   const backdropVariants = { hidden: { opacity: 0 }, visible: { opacity: 1 } };
   const panelVariants = prefersReduced
@@ -223,7 +227,6 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
 
   const displayError = validationError || error;
   const webAuthnReady = isWebAuthnSupported();
-  const busy = isSubmitting || passkeyBusy;
 
   return (
     <LazyMotion features={domAnimation}>
@@ -242,7 +245,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
         }}
       >
         <m.div
-          ref={modalRef}
+          ref={focusTrapRef}
           className="w-full max-w-md md:max-w-3xl theme-surface rounded-3xl shadow-2xl border overflow-hidden flex flex-col md:flex-row max-h-[92vh] overflow-y-auto"
           variants={panelVariants}
           initial="hidden"

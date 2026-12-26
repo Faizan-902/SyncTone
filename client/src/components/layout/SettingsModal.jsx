@@ -592,7 +592,7 @@ export default function SettingsModal({
                     )}
                   </div>
                   <p className="theme-muted text-[10px] mt-0.5 font-mono">
-                    sahilmahendrakar/Paradee-8M-v1.2 • 8.5MB int8 • 4 Neural Voices
+                    Lightweight Offline Neural Voices • 4 Voices
                   </p>
                 </div>
                 <span

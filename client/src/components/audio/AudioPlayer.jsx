@@ -734,7 +734,7 @@ export default function AudioPlayer({
                     : ttsEngine === 'kokoro-tts'
                     ? 'Kokoro-TTS Local ONNX Fallback'
                     : ttsEngine === 'paradee-tts'
-                    ? 'Paradee-8M-v1.2 Micro Neural ONNX'
+                    ? 'Paradee Offline Neural Voices'
                     : ttsEngine === 'paradee-mixed'
                     ? 'Paradee-8M (Primary 4) + Machine TTS (5th+ Cast)'
                     : 'Machine Local OS Speech Synthesis'

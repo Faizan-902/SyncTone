@@ -791,7 +791,7 @@ export default function AddNovelModal({
           <div className="p-3.5 rounded-2xl theme-card border border-[var(--border-subtle)] flex items-start justify-between gap-3">
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold theme-heading">TTS DOM Sanitizer (tts-dom-cleaner)</span>
+                <span className="text-xs font-bold theme-heading">Smart Prose Cleanup</span>
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-mono uppercase bg-[var(--warning)]/15 text-[var(--warning)] border border-[var(--warning)]/30">
                   Opt-in
                 </span>
